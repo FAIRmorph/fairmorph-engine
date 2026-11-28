@@ -19,7 +19,7 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `replace-relation` | `--project PATH --pipeline-sha256 HASH --relation-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Replace the target via a new assertion |
 | `retract-relation` | `--project PATH --pipeline-sha256 HASH --relation-id ID --confirmed-by USER --source-reference TEXT` | Revoke current relation without erasing history |
 | `show-relations` | `--project PATH --pipeline-sha256 HASH` | Inspect current confirmed relation snapshot and profile pins |
-| `install-profile-contracts` | `--project PATH --confirmed-by USER` | Explicitly approve/install eight local v0.12 domain schemas and the metadata envelope |
+| `install-profile-contracts` | `--project PATH --confirmed-by USER` | Explicitly approve/install eight local domain schemas and the metadata envelope |
 | `profile-bindings` | `--project PATH --entities SamplingEvent,MeasurementOrFact` | Return verified schema ID, SemVer and SHA pins to put in a pipeline |
 | `record-metadata` | `--project PATH --pipeline-sha256 HASH --entity-type KIND --entity-id ID --attributes FILE --provenance FILE --source SOURCE --confirmed-by USER [--parent-revision-id ID]` | Append a reviewed domain metadata envelope revision |
 | `show-metadata-snapshot` | `--project PATH --pipeline-sha256 HASH` | Inspect active pinned metadata revisions |
@@ -84,7 +84,7 @@ Both operate on explicitly declared columns; neither infers scientific semantics
 - `core.project_execution.select_project_pipeline(project, pipeline_sha256)`: select only a confirmed semantic projection when `entities` are present.
 - `core.pipeline_run.execute_pipeline_run(project, sha, emit=...)`: produce RUN/2 materialized `SamplingEvent`, optional `Occurrence` and `MeasurementOrFact`, snapshots and checksums.
 
-This is a v0.12 **vertical PoC**, not a complete production schema or publication adapter. The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See `docs/project-driven-run.md` and [generic project-driven RUN](project-driven-run.md).
+This is a **vertical proof of concept**, not a complete production schema or publication adapter. The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See `docs/project-driven-run.md` and [generic project-driven RUN](project-driven-run.md).
 
 ## 8. Sparse changed-value audit for generic DAG RUN/2
 
