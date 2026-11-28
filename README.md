@@ -6,15 +6,17 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 
 > **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not production-ready software.
 
-## What it does
+## What the demonstrator shows
+
+**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Partial**: parts are demonstrated. **Planned**: goal of the funded development.
 
 | Capability | Status | Details |
 | --- | --- | --- |
-| Import | Works today | Original files are stored byte for byte in a SHA-256-addressed project store. |
-| Transform | Works today | Declarative pipelines (Polars) produce verified RUNs with Parquet results. |
-| Review | Works today | Versioned field definitions, mappings, profiles and metadata with explicit confirmation. |
-| Audit | Works today | Each RUN records its inputs, configuration, row counts and checksums; integrity checks detect changes. |
-| Export | Prototype | Data Package from a verified RUN; separate EML and Darwin Core Archive adapters. |
+| Import | Demonstrated | Original files are stored byte for byte in a SHA-256-addressed project store. |
+| Transform | Demonstrated | Declarative pipelines (Polars) produce verified RUNs with Parquet results. |
+| Review | Demonstrated | Versioned field definitions, mappings, profiles and metadata with explicit confirmation. |
+| Audit | Demonstrated | Each RUN records its inputs, configuration, row counts and checksums; integrity checks detect changes. |
+| Export | Partial | Data Package from a verified RUN; separate EML and Darwin Core Archive adapters. |
 | Frictionless validation, Excel and image metadata import | Planned | Part of the funded development phase. |
 
 ## Privacy and network
