@@ -5,7 +5,7 @@
   "name": "fairmorph-engine",
   "version": "0.1.0",
   "description": "Local-first Python proof of concept for research-data imports, declarative tabular transformations, versioned review decisions, verifiable RUNs and scoped EML/DwC-A adapters.",
-  "license": "https://spdx.org/licenses/MIT",
+  "license": "https://spdx.org/licenses/Apache-2.0",
   "codeRepository": "https://github.com/fairmorph/fairmorph-engine",
   "issueTracker": "https://github.com/fairmorph/fairmorph-engine/issues",
   "url": "https://www.fairmorph.org",

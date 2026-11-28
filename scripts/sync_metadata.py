@@ -62,9 +62,11 @@ def main() -> None:
     description = project.get("description", "")
     keywords = project.get("keywords", [])
 
-    license_field = project.get("license", "MIT")
+    license_field = project.get("license", "Apache-2.0")
     license_str = (
-        license_field.get("text", "MIT") if isinstance(license_field, dict) else str(license_field)
+        license_field.get("text", "Apache-2.0")
+        if isinstance(license_field, dict)
+        else str(license_field)
     )
 
     authors = project.get("authors", [])
