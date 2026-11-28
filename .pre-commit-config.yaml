@@ -1,3 +1,6 @@
+# Vendored third-party files (e.g. official schemas) stay byte-for-byte unchanged.
+exclude: ^vendor/
+
 repos:
   - repo: local
     hooks:
@@ -19,7 +22,7 @@ repos:
 
   # Ruff: Extrem schnelles Linting & Formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.4.4
+    rev: v0.17.3
     hooks:
       # Linter & automatische Fixes (Imports etc.)
       - id: ruff
