@@ -130,9 +130,9 @@ def test_csphoc_generic_reference_vertical_slice(tmp_path):
         runner, "export-package", "--project", str(project), "--run-id", run["run_id"]
     )
     descriptor = json.loads(
-        (
-            project / "exports" / exported["export_id"] / "package" / "datapackage.json"
-        ).read_text(encoding="utf-8")
+        (project / "exports" / exported["export_id"] / "package" / "datapackage.json").read_text(
+            encoding="utf-8"
+        )
     )
     assert descriptor["name"] == "fairmorph-run"
     verified = _result(runner, "verify-project", "--project", str(project))

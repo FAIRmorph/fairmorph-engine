@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import sqlite3
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +16,7 @@ from fairmorph_engine.core.pipeline import execute_pipeline
 from fairmorph_engine.core.project import digest
 from fairmorph_engine.core.registry import canonical_bytes
 from fairmorph_engine.core.run_executor import _validate_contract, _write_json
+from fairmorph_engine.core.sqlite_connection import connect
 
 
 def pipeline_path(project, sha):
@@ -116,7 +116,7 @@ def resolve_resources(project, config):
     catalog = project / "catalog" / "catalog.sqlite"
     if not catalog.is_file() or catalog.is_symlink():
         raise ValueError("Catalog missing")
-    with sqlite3.connect(f"file:{catalog.resolve()}?mode=ro", uri=True) as db:
+    with connect(f"file:{catalog.resolve()}?mode=ro", uri=True) as db:
         for name, binding in sorted(config["resources"].items()):
             row = db.execute(
                 "SELECT object_sha256 FROM source_resources WHERE resource_id=?",
@@ -268,7 +268,7 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
         indexed = False
         try:
             temp.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            with sqlite3.connect(project / "catalog" / "catalog.sqlite") as db:
+            with connect(project / "catalog" / "catalog.sqlite") as db:
                 db.execute(
                     "INSERT INTO runs VALUES (?, ?, ?)",
                     (run_id, f"runs/{run_id}/manifest.json", "completed"),
