@@ -36,7 +36,7 @@ A separate **CSV external-profile path** (`stage-csv-mapping` / `approve-mapping
 | --- | --- |
 | `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a reviewed mapping or pinned pipeline |
 | `core.registry`, `core.entity_projection` | Append-only SourceFieldDefinition revisions, user confirmations, explicit SamplingEvent and optional Occurrence/MeasurementOrFact projection |
-| `core.schema_registry`, `core.domain_profiles` | Immutable, locally approved schema ID + SemVer + SHA pins; v0.12 eight domain schema drafts and envelope; validate three live entity types |
+| `core.schema_registry`, `core.domain_profiles` | Immutable, locally approved schema ID + SemVer + SHA pins; eight domain schema drafts and envelope; validate three live entity types |
 | `core.metadata_revisions` | Explicitly curated, user-approved metadata-envelope revisions and historical snapshots, separate from observation Parquet |
 | `core.relation_assertions` | Four event/occurrence/measurement relations, append-only assert/replace/retract, current view, historical RUN snapshot; type/cardinality/cycle checks |
 | `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators, per-step row summaries, changed-value audit, immutable published RUN/2 and replay verification |
