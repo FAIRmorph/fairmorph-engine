@@ -5,9 +5,10 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import uuid
 from pathlib import Path
+
+from fairmorph_engine.core.sqlite_connection import connect
 
 
 def digest(path: Path) -> str:
@@ -26,7 +27,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def connection(project: Path):
-    db = sqlite3.connect(project / "catalog" / "catalog.sqlite")
+    db = connect(project / "catalog" / "catalog.sqlite")
     db.execute("PRAGMA foreign_keys=ON")
     return db
 

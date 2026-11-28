@@ -7,7 +7,6 @@ operation. It does not infer scientific semantics or load example datasets.
 import hashlib
 import json
 import os
-import sqlite3
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +14,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 from fairmorph_engine.core.registry import _catalog, canonical_bytes, mapping_snapshot
+from fairmorph_engine.core.sqlite_connection import connect
 from fairmorph_engine.processing.tabular import unpivot_csv, unpivot_typed_csv
 
 RUN_SCHEMA_VERSION = "fairmorph.poc.run/2"
@@ -300,7 +300,7 @@ def execute_mapping_run(project: Path, mapping_sha256: str, emit=lambda *_a, **_
         updated_index = False
         try:
             interim.write_text(json.dumps(index, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-            with sqlite3.connect(project / "catalog" / "catalog.sqlite") as db:
+            with connect(project / "catalog" / "catalog.sqlite") as db:
                 db.execute(
                     "INSERT INTO runs VALUES (?, ?, ?)",
                     (run_id, f"runs/{run_id}/manifest.json", "completed"),

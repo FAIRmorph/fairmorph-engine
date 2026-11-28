@@ -14,6 +14,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from fairmorph_engine.core.registry import canonical_bytes, digest
+from fairmorph_engine.core.sqlite_connection import connect
 
 CONTRACT = "fairmorph.dataset-metadata/1"
 APPROVAL_CONTRACT = "fairmorph.dataset-metadata-approval/1"
@@ -43,7 +44,7 @@ def _database(project: Path) -> sqlite3.Connection:
     path = project / "catalog" / "catalog.sqlite"
     if not path.is_file() or path.is_symlink():
         raise ValueError("Project catalog missing")
-    connection = sqlite3.connect(path)
+    connection = connect(path)
     connection.execute("PRAGMA foreign_keys=ON")
     connection.executescript(
         """

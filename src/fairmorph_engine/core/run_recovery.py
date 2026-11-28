@@ -8,9 +8,10 @@ Call only while no writer is active; this PoC has no cross-process lock.
 import json
 import os
 import re
-import sqlite3
 import uuid
 from pathlib import Path
+
+from fairmorph_engine.core.sqlite_connection import connect
 
 _RUN_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$")
 
@@ -55,7 +56,7 @@ def reconcile_runs(project: Path) -> dict:
     # Never silently discard an indexed RUN that has disappeared or become corrupt.
     if set(existing) - completed:
         raise ValueError("Indexed RUN missing from completed RUN directories")
-    with sqlite3.connect(catalog) as db:
+    with connect(catalog) as db:
         db.execute("PRAGMA foreign_keys=ON")
         catalog_ids = {row[0] for row in db.execute("SELECT run_id FROM runs")}
         if catalog_ids - completed:

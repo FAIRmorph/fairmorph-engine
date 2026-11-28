@@ -14,6 +14,8 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from fairmorph_engine.core.sqlite_connection import connect
+
 
 def canonical_bytes(document: dict) -> bytes:
     """PoC canonical UTF-8 serialization, not yet an external RFC 8785 claim."""
@@ -32,7 +34,7 @@ def _catalog(project: Path) -> sqlite3.Connection:
     db = project / "catalog" / "catalog.sqlite"
     if not db.is_file():
         raise ValueError("Project SQLite catalog missing")
-    connection = sqlite3.connect(db)
+    connection = connect(db)
     connection.execute("PRAGMA foreign_keys=ON")
     connection.executescript(
         """
