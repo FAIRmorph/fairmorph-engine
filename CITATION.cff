@@ -5,7 +5,7 @@ title: "fairmorph-engine"
 abstract: "Local-first Python proof of concept for research-data imports, declarative tabular transformations, versioned review decisions, verifiable RUNs and scoped EML/DwC-A adapters."
 version: 0.1.0
 date-released: "2026-11-28"
-license: MIT
+license: Apache-2.0
 repository-code: "https://github.com/fairmorph/fairmorph-engine"
 url: "https://www.fairmorph.org"
 authors:
