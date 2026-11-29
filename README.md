@@ -6,6 +6,8 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 
 > **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not production-ready software.
 
+The Engine implements the [FAIRmorph Specification v0.1](docs/spec/README.md) as a proof of concept. The specification defines what FAIRmorph does and guarantees and marks what is *Planned*.
+
 ## What the demonstrator shows
 
 **Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Partial**: parts are demonstrated. **Planned**: goal of the funded development.
@@ -40,11 +42,11 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 - **[Installation](INSTALL.md)** — setup, verification and platform notes
 - **[User guide](docs/USER-GUIDE.md)** — first complete workflow from CSV to verified RUN
 - **[Documentation index](docs/README.md)** — choose the right guide
-- **[Project-driven RUNs](docs/project-driven-run.md)** — rule file revisions, confirmations and RUNs
+- **[FAIRmorph Specification v0.1](docs/spec/README.md)** — principles, architecture, lifecycles, contracts, exports and the architecture decisions
 - **[CLI and Python API](docs/API-REFERENCE.md)** — commands and interfaces
-- **[Architecture](docs/ARCHITECTURE.md)** and **[data contracts](docs/DATA-CONTRACTS.md)** — project layout, identities and JSON Schema contracts
+- **[Where things are in the code](docs/ARCHITECTURE.md)** — the specification mapped to the Engine's modules
 - **[Operations and tests](docs/OPERATIONS.md)** — CI, verification and recovery
-- **[Scope and development policy](docs/SCOPE-AND-DEVELOPMENT.md)** — coverage, limits and pre-1.0 compatibility
+- **[Changelog](CHANGELOG.md)**
 
 ## Tested on real research data
 
@@ -60,6 +62,6 @@ The Engine does not guess scientific meaning from field names and does not use A
 
 ## Development
 
-FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([policy](docs/SCOPE-AND-DEVELOPMENT.md)).
+FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([development policy](docs/spec/03-development-policy.md)).
 
 Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).

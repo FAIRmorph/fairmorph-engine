@@ -1,86 +1,25 @@
-# Architecture
+# Where things are in the code
 
-**Status:** Engine vertical proof of concept, Python package `0.1.0`. Core technical capabilities are tested with synthetic data; the separately pinned CS-PHOC case provides additional, bounded real-data validation. This is not a complete product. [Binding pre-1.0 rules](SCOPE-AND-DEVELOPMENT.md).
+The architecture of FAIRmorph – components, process model, project storage, integrity and distribution – is defined in the [FAIRmorph Specification v0.1](spec/README.md), [chapter 4](spec/04-architecture.md). This page only maps it to the Engine's source code in `src/fairmorph_engine/`.
 
-## 1. System boundary and trust model
-
-The headless Python Engine provides a Typer CLI (NDJSON result/progress events), project and source catalogue, declarative Polars processing, rule files with confirmed field definitions, materialized Parquet RUNs and exports from verified RUNs (Data Package; Darwin Core Archive with EML). No persistent production Workbench IPC protocol, remotely accessible service or automatic scientific interpretation is claimed.
-
-```text
-Unchanged CSV / Parquet input files
-              |
-         Import + SHA-256 object store
-              |
-       Rule file (field definitions + steps), content-addressed
-              |  append-only confirmations of field and rule set revisions (SQLite)
-              |
-       Confirmed field definitions, then the allowlisted Polars steps
-              |
-        Project-selected RUN (immutable published artifacts)
-         |            |               |
-   Named Parquet  Rule/count audit   Input/config/decision snapshots
-   outputs        + value audit      + checksummed manifest
-              |
-      Verification/reconstruction
-              |
-      Exports from one verified RUN (Data Package, DwC-A + EML)
-              |  approved dataset metadata revision (pinned by the export)
-```
-
-There is one RUN path: a registered and confirmed rule file produces named tables, `audit/values.parquet` and `audit/summary.json`.
-
-## 2. Responsibilities
-
-| Component | Responsibility |
+| Module | Implements |
 | --- | --- |
-| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned rule file |
-| `core.rules`, `core.canonical`, `core.field_values` | Rule files, field, rule set and file revisions, append-only confirmations; typed reading of confirmed fields with rejections and limit findings |
-| `core.steps`, `core.change_audit`, `core.run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN and replay verification |
-| `core.project_metadata` | Dataset metadata for EML (title, people, abstract, licence): staged revision, separate approval, RUN snapshot |
-| `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
-| `core.dwca_export`, `core.run_view` | Darwin Core Archive with EML from a verified RUN, its rule file mapping and the approved dataset metadata; readable RUN view with confirmations, counts and audit entries |
-| Workbench / website | Separate frontend and product surfaces; the CS-PHOC automated test does **not** exercise the Workbench |
+| `cli` | The command line and its NDJSON messages (`fairmorph.ndjson/1`, [spec 4.2](spec/04-architecture.md#42-process-model-and-protocol)); `handshake` |
+| `core.project` | Project creation, the object store and imports ([spec 4.3](spec/04-architecture.md#43-project-storage), [5.5](spec/05-lifecycles.md#55-import)) |
+| `core.project_execution` | Selecting a rule file and starting a RUN from the project |
+| `core.rules`, `core.canonical` | Rule files, field and rule set revisions, confirmations, *approval required* ([spec 5.1](spec/05-lifecycles.md#51-rule-file), [5.3](spec/05-lifecycles.md#53-confirmation)) |
+| `core.field_commands` | `inspect-field` and `revise-field` ([spec 5.2](spec/05-lifecycles.md#52-field-definitions) (6), (7)) |
+| `core.field_values` | Typed reading of confirmed fields: missing values, conversions, rejected values, findings ([spec 5.4](spec/05-lifecycles.md#54-run-and-audit) (1)) |
+| `core.steps` | The allow-listed operators with source-row lineage ([spec 2.5](spec/02-principles.md#25-declarative-versioned-rules)) |
+| `core.change_audit` | Changed values of steps with source locations, per-step counts and column origins ([spec 5.4](spec/05-lifecycles.md#54-run-and-audit)) |
+| `core.run` | RUN publication with staging and atomic rename, and verification by re-execution ([spec 4.6](spec/04-architecture.md#46-integrity-recovery-and-backup)) |
+| `core.run_recovery` | `reconcile-runs` for interrupted publication ([RUN recovery](RUN-RECOVERY.md)) |
+| `core.run_view` | `show-run` and `list-runs` |
+| `core.project_metadata` | Revisions and approval of the dataset description ([spec 5.7](spec/05-lifecycles.md#57-export) (3)) |
+| `core.export` | RUN integrity checks, `verify-project` and the Data Package export ([spec 8.4](spec/08-exports.md#84-frictionless-data-package)) |
+| `core.dwca_export` | Darwin Core Archive with EML ([spec 8.5](spec/08-exports.md#85-darwin-core-archive-with-eml)) |
+| `core.sqlite_connection` | Catalogue connections with foreign keys and full synchronisation ([spec 4.6](spec/04-architecture.md#46-integrity-recovery-and-backup) (1)) |
+| `contracts/` | The JSON Schemas and the Table Schema of the Engine contracts ([spec 7](spec/07-contracts.md)) |
+| `standards/` | Unchanged copies of the EML 2.2.0 and Darwin Core text guide schemas ([spec 7.3](spec/07-contracts.md#73-standard-schemas)) |
 
-## 3. Project and RUN filesystem
-
-```text
-<project>/
-  project.json
-  catalog/catalog.sqlite                 # sources, rule file index, confirmations, dataset metadata
-  objects/sha256/ab/<sha256>              # immutable original object
-  imports/<import_id>/manifest.json
-  configurations/rules/<sha256>.json
-  configurations/dataset-metadata/<sha256>.json
-  runs/<run_id>/
-    manifest.json
-    inputs.snapshot.json                 # source pins, confirmations
-    configuration.snapshot.json
-    outputs/<named>.parquet              # published output tables
-    audit/values.parquet                 # changed, rejected and out-of-limit values
-    audit/summary.json                   # machine-readable result: counts per field and step, column origins
-  exports/<export_id>/                    # export manifest and package (Data Package or dwca.zip)
-```
-
-## 4. Scientific and schema invariants
-
-- **No inferred semantics.** The Engine does not guess field meanings from names or values; field definitions are written and confirmed by people.
-- **Source bytes do not mutate.** An imported object has a SHA-256 content address; resource/import identity and field meaning are separate.
-- **Explicit confirmation.** Field revisions, the rule set revision and dataset metadata revisions require explicit responsible-user action; a second independent reviewer is not mandatory.
-- **No confusion between zero and missing.** A real numeric `0` remains a data value; only a field's declared missing-value tokens are read as missing.
-- **Independent versioning.** Input objects, field revisions, rule set revisions, rule files and RUNs are separately addressable; a completed RUN pins the exact reproducible state.
-
-## 5. Audit, integrity and operations
-
-A RUN applies the confirmed field definitions to the original cells (type, missing values, limits) and then the declarative steps; it hashes the inputs, configuration and output artifacts. `audit/values.parquet` records every changed value, every value that could not be converted to its field type and every value outside a confirmed limit, each with source object, source row and source column. Each table carries the source row of every record (`__fm_row__<resource>` columns, removed from outputs), so a value changed after a join or wide-to-long step is still located in the original file. Values passed through unchanged get no entry. A value derived from several columns has no single source value and is counted, not listed. A conversion in a confirmed field definition (an empty cell read as `0`) is a change and is listed like any other. `audit/summary.json` counts per field and per step and names the source column of every output column, which the Darwin Core export uses to set `occurrenceStatus` from the confirmed meaning of zero.
-
-RUN creation uses staging and publication, and `verify-project` replays the generic DAG and validates its output, value audit, confirmations and manifests, and checks the dataset metadata revision each export pins. SQLite and `project.json` do not share a single atomic commit; `reconcile-runs` is an explicit index recovery mechanism, **not** a substitute for tested full-power-loss recovery or backup/restore. SHA-256 detects modified bytes; it is not an authenticated signature or publication approval.
-
-## 6. Validated coverage and remaining work
-
-The current Engine implements project/import, rule files with confirmations, the RUN with its value audit, dataset metadata and the Data Package and Darwin Core Archive (with EML) exports in a bounded technical proof of concept. The ordinary Engine CI exercises generic technical behavior with synthetic inputs. The independent [CS-PHOC validation repository](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) runs a **pinned** Engine version on real research input and compares the Engine's Darwin Core Archive with the one the authors published.
-
-Open implementation and assurance work includes the guided field dialog in the Workbench, a domain model with mappings derived from confirmed answers, further export profiles, additional independent datasets, spatial-specialist validation, backups/recovery, multiwriter safety, distribution, and a stable migration/security model. A fully reviewed and approved scientific publication has not been demonstrated by the CS-PHOC test.
-
-Before a stable public release, experimental contracts and APIs can evolve together with tests and documentation. Immutable source objects and completed RUN records must not be silently rewritten.
-
-See [project scope](SCOPE-AND-DEVELOPMENT.md), [operations](OPERATIONS.md), [user guide](USER-GUIDE.md) and [API reference](API-REFERENCE.md).
+Tests are in `tests/`; what they cover is listed in [spec 9.2](spec/09-quality-and-evidence.md#92-tests), how to run them in [operations](OPERATIONS.md).

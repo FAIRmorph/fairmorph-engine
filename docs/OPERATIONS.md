@@ -20,7 +20,7 @@ The standard pytest suite is configured under `tests/`. The [repository's curren
 
 1. **Create a project:** `init-project --project PATH`. Select a new path; existing source/project state should not be overwritten.
 2. **Import original files:** `import-resource --project PATH --source FILE --role ROLE`. Record the real `resource_id` and SHA-256; technical import does not imply semantic approval.
-3. **Write and confirm a rule file:** register it, confirm it and select its revision. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
+3. **Write and confirm a rule file:** register it, confirm it and select its revision. Follow the [user guide](USER-GUIDE.md).
 4. **Execute:** `run`; it stops with `approval_required` while a needed decision is unconfirmed. Capture the new `run_id`.
 5. **Verify:** `verify-project --project PATH`. Check the returned result and the immutable `runs/<run-id>/manifest.json`.
 6. **Export if appropriate:** `export-package` creates a Data Package from the output tables of a verified RUN; `export-dwca` creates a Darwin Core Archive with EML from a verified RUN whose rule file has a Darwin Core mapping, using the approved dataset metadata.
@@ -68,4 +68,4 @@ For the original public CS-PHOC research dataset, use the separate [fairmorph-va
 
 That external test pins the Engine revision and imports the original source bytes; the Engine's own commands produce the RUN and the Darwin Core Archive; the validation code only drives the CLI, recounts the original files and compares the archive with the one the authors published. Its decisions are confirmed under an automated test identity. The Workbench is not exercised. This is evidence of a bounded real-data technical test, not generic publication or biological approval.
 
-For source and package contracts see [data contracts](DATA-CONTRACTS.md), and for what this prototype implements see [framework scope](SCOPE-AND-DEVELOPMENT.md).
+For contracts and exports see [specification chapters 7 and 8](spec/07-contracts.md), and for what this prototype implements see [spec 1.4](spec/01-overview.md#14-scope).

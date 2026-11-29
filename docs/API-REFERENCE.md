@@ -1,6 +1,6 @@
 # CLI and Python API
 
-**Scope:** Current **Engine proof of concept**. Python implementation APIs are **not** a stable SemVer SDK, and this is not a complete product. Before a stable public release there is **no backward-compatibility obligation** for experimental PoC contracts; changes must be **forward-consistent** across schema, code, tests and docs. Current implementation authority is `src/fairmorph_engine/` and its tests. See [scope and development policy](SCOPE-AND-DEVELOPMENT.md).
+**Scope:** Current **Engine proof of concept**. Python implementation APIs are **not** a stable SemVer SDK, and this is not a complete product. Before a stable public release there is **no backward-compatibility obligation** for experimental PoC contracts; changes must be **forward-consistent** across schema, code, tests and docs. Current implementation authority is `src/fairmorph_engine/` and its tests. See the [development policy](spec/03-development-policy.md) of the specification.
 
 ## 1. CLI contract
 
@@ -62,7 +62,7 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 - `core.project_execution.select_project_rules(project, rules_sha256)`: pin one registered rule file in `project.json`.
 - `core.run.execute_run(project, sha, emit=...)`: produce a RUN with outputs, value audit, snapshots and checksums.
 
-The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See [project-driven RUNs](project-driven-run.md).
+The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See [spec 5.3](spec/05-lifecycles.md#53-confirmation).
 
 ## 6. Field definitions and value audit
 
