@@ -1,4 +1,4 @@
-"""Minimal project-file dataset title: draft -> immutable revision -> explicit approval.
+"""Dataset metadata (title, people, abstract, licence): draft -> immutable revision -> approval.
 
 The Workbench edits files, never passes scientific values to the Engine process.
 SQLite is the Engine-owned decision register; finished RUN snapshots pin revisions.
@@ -20,6 +20,7 @@ CONTRACT = "fairmorph.dataset-metadata/1"
 APPROVAL_CONTRACT = "fairmorph.dataset-metadata-approval/1"
 DRAFT = Path("configurations/drafts/dataset-metadata.json")
 APPROVAL = Path("configurations/drafts/dataset-metadata-approval.json")
+_DESCRIPTIVE = ("title", "abstract", "language", "license", "creators", "contacts")
 
 
 def _read_json_file(path: Path) -> dict:
@@ -114,7 +115,12 @@ def show_dataset_metadata(project: Path) -> dict:
     with _database(project) as db:
         sha = _current(db)
         if sha is None:
-            return {"status": "unconfigured", "revision_sha256": None, "title": None}
+            return {
+                "status": "unconfigured",
+                "revision_sha256": None,
+                "title": None,
+                "metadata": None,
+            }
         doc = _verified_revision(project, db, sha)
         approval = db.execute(
             "SELECT confirmed_by, confirmed_at FROM dataset_metadata_approvals "
@@ -127,6 +133,7 @@ def show_dataset_metadata(project: Path) -> dict:
             "status": "approved",
             "revision_sha256": sha,
             "title": doc["title"],
+            "metadata": {k: v for k, v in doc.items() if k in _DESCRIPTIVE},
             "confirmed_by": approval[0],
             "confirmed_at": approval[1],
         }
@@ -198,6 +205,7 @@ def approve_dataset_metadata(project: Path) -> dict:
         "status": "approved",
         "revision_sha256": sha,
         "title": doc["title"],
+        "metadata": {k: v for k, v in doc.items() if k in _DESCRIPTIVE},
         "confirmed_by": decision["confirmed_by"].strip(),
         "confirmed_at": now,
     }
@@ -225,3 +233,20 @@ def dataset_metadata_snapshot(project: Path, revision_sha256: str | None = None)
             "confirmed_by": approval[0],
             "confirmed_at": approval[1],
         }
+
+
+def approved_dataset_metadata(project: Path) -> dict:
+    """Return the current approved revision in full, for export metadata such as EML."""
+    with _database(project) as db:
+        sha = _current(db)
+        if sha is None:
+            raise ValueError("No approved dataset metadata; stage and approve it first")
+        document = _verified_revision(project, db, sha)
+        approval = db.execute(
+            "SELECT confirmed_by, confirmed_at FROM dataset_metadata_approvals "
+            "WHERE revision_sha256=?",
+            (sha,),
+        ).fetchone()
+        if approval is None:
+            raise ValueError("Active dataset metadata lacks approval")
+    return {"revision_sha256": sha, "document": document, "confirmed_at": approval[1]}

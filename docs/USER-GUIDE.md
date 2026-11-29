@@ -172,15 +172,51 @@ survey.fairmorph/
     reports/quality.json
   exports/<export-id>/
     export-manifest.json
-    package/datapackage.json
+    package/datapackage.json   (Data Package)
     package/counts.csv
+    package/dwca.zip           (Darwin Core Archive)
 ```
 
 The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
 
 A value outside a limit is kept unchanged and only reported. A cell that cannot be read as the field's type is held as missing in the result and listed with its original text.
 
-`export-package` writes the RUN's output tables as CSV resources of a Data Package with a basic Table Schema per resource. It is not yet validated with Frictionless and carries no field descriptions. It is **not** a Darwin Core Archive, EML submission or PANGAEA deposition.
+`export-package` writes the RUN's output tables as CSV resources of a Data Package with a basic Table Schema per resource. It is not yet validated with Frictionless and carries no field descriptions.
+
+To inspect a RUN in readable form, `show-run --project ./survey.fairmorph --run-id RUN_ID` returns its confirmations, the counts per field (including how many values are zero and how many cells were missing) and per step, and the individual audit entries with source file, row and column.
+
+### Darwin Core Archive with EML
+
+A Darwin Core Archive needs two further decisions: which output columns are which Darwin Core terms, and who created the dataset. The first is part of the rule file. Add a step that gives every record an identifier, publish its output and map it:
+
+```json
+"steps": [
+  "... the two steps above ...",
+  {
+    "id": "identify",
+    "operator": "table.derive/1",
+    "inputs": ["counts"],
+    "output": "occurrences",
+    "purpose": "Identify each count by site and tree type.",
+    "uses": [],
+    "parameters": {"expressions": {"occurrence_id": {"concat": [
+      {"column": "site_id"}, {"literal": "-"}, {"column": "source_column"}]}}}
+  }
+],
+"outputs": ["occurrences"],
+"mappings": {"dwca": {"core": {
+  "row_type": "Occurrence", "table": "occurrences", "id": "occurrence_id",
+  "terms": {"occurrenceID": "occurrence_id", "locationID": "site_id", "individualCount": "count"}
+}}}
+```
+
+The mapping belongs to the rule set revision, so the changed rule file needs a new `confirm-rules` before it runs. The second decision is the dataset metadata: write `configurations/drafts/dataset-metadata.json` with `title`, `creators` and `contacts` (each with at least a `surname`) and optionally `abstract`, `language` and `license`, then `stage-dataset-metadata`, write the approval file and `approve-dataset-metadata` (see [project-driven RUNs](project-driven-run.md)). Then:
+
+```bash
+fairmorph-engine export-dwca --project ./survey.fairmorph --run-id RUN_ID
+```
+
+`exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, and describes each step by its purpose. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
 
 ## 5. Which workflow should I use?
 
@@ -189,7 +225,7 @@ A value outside a limit is kept unchanged and only reported. A cell that cannot 
 | Import only | `init-project`, `import-resource` | Unchanged source identity and catalog |
 | Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN/2, value-level audit |
 | Data Package | `export-package` | Output tables of one verified RUN as CSV with a Data Package descriptor |
-| Publication-oriented materialization | Explicit publication profile, metadata, projection and integrity documents | Separate EML/DwC-A APIs; not a universal one-command exporter |
+| Darwin Core Archive with EML | `mappings.dwca` in the rule file, approved dataset metadata, `export-dwca` | Archive and EML derived from one verified RUN; EML `methods` names the RUN and the answer revisions |
 
 For revisions and confirmations follow [project-driven RUNs](project-driven-run.md), [contracts](DATA-CONTRACTS.md) and the [API reference](API-REFERENCE.md).
 

@@ -17,7 +17,9 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `revise-field` | `--project PATH --rules-sha256 HASH --definition FILE` | Add or replace one field definition (JSON file) in a new rule file revision with `parent_sha256`; nothing is confirmed |
 | `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
 | `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
+| `show-run` | `--project PATH --run-id ID [--limit N]` | Verify a RUN and show its confirmations, counts per field and step, up to `N` (default 1000) audit entries with source file, row and column, and its exports |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
+| `export-dwca` | `--project PATH --run-id ID` | Export a verified RUN as a Darwin Core Archive with EML metadata, using the rule file's `mappings.dwca` and the approved dataset metadata |
 | `verify-project` | `--project PATH` | Read-only integrity and index checks |
 | `reconcile-runs` | `--project PATH` | Explicitly repair interrupted RUN publication |
 | `stage-dataset-metadata` | `--project PATH` | Register the project's dataset metadata draft as a new, unapproved revision |
@@ -25,8 +27,6 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `show-dataset-metadata` | `--project PATH` | Show the current approved dataset metadata |
 | `handshake` | none | CLI/protocol capabilities |
 | `poc` | `fairmorph-engine poc --help` | Separate legacy PoC command, not the generic RUN/2 workflow |
-
-The publication adapters are Python APIs; `cli.py` does not expose a complete publication command family.
 
 ## 2. Project and import — `core.project`
 
@@ -47,6 +47,8 @@ The publication adapters are Python APIs; `cli.py` does not expose a complete pu
 
 - `core.export.verified_run(project: Path, run_id: str) -> tuple[Path, dict]`: validate manifest, artifact bytes and paths, then replay the pinned pipeline (`verify_pipeline_run`).
 - `core.export.export_data_package(project: Path, run_id: str, emit)`: write the output tables of a verified RUN as CSV resources with a Data Package 2.0 descriptor and an export manifest.
+- `core.dwca_export.export_dwca(project: Path, run_id: str, emit) -> dict`: write `exports/<export-id>/package/dwca.zip` from a verified RUN (see section 8).
+- `core.run_view.show_run(project: Path, run_id: str, limit: int = 1000) -> dict`: verify a RUN and return its manifest facts, confirmations, sources with original file names, field and step counts (with field definitions), audit entries with decoded `before`/`after` values, `entries_total` and the exports made from it.
 - `core.export.verify_project(project: Path) -> dict`: validate sources, imports, packages, indexed RUNs, SQLite references and exports; includes `completed_runs`, `exports`, `status`.
 - `core.run_recovery.reconcile_runs(project: Path) -> dict`: validate completed RUN directories and repair missing SQLite/JSON index entries; includes `recovered`, `pending`, `status`. **Never run concurrently with writers.**
 
@@ -77,27 +79,17 @@ A value derived from several columns (for example a concatenated identifier) has
 
 - `stage_dataset_metadata(project) -> dict`: read `configurations/drafts/dataset-metadata.json` and register an immutable, unapproved revision.
 - `approve_dataset_metadata(project) -> dict`: read the separate approval file and approve the staged revision it names.
-- `show_dataset_metadata(project) -> dict`: the current approved revision.
+- `show_dataset_metadata(project) -> dict`: the current approved revision, with its descriptive `metadata`.
+- `approved_dataset_metadata(project) -> dict`: the current approved revision in full, used for EML.
 - `dataset_metadata_snapshot(project, revision_sha256=None) -> dict | None`: the revision a RUN pins.
 
-## 8. Publication APIs
+## 8. Darwin Core Archive and EML — `core.dwca_export`
 
-These functions consume **explicit external** profiles and metadata; they do not infer Darwin Core semantics.
+The archive is derived only from confirmed decisions: the RUN's output tables, the Darwin Core mapping in its rule file (`mappings.dwca`, part of the rule set revision) and the approved dataset metadata. The Engine infers no Darwin Core term.
 
-| Function | Parameters and responsibility |
-| --- | --- |
-| `publication.validate_publication_intent` | `(project, run_id, profile_file, metadata_file) -> dict`; validate intent, metadata, format and RUN pin |
-| `publication_projection.validate_publication_projection` | `(project, run_id, plan_file) -> dict`; verify pinned Parquet columns/types |
-| `publication_bindings.validate_publication_binding_columns` | `(project, run_id, profile_file, metadata_file, projection_file) -> dict`; verify declared DwC source columns |
-| `publication_integrity.validate_publication_integrity` | `(project, run_id, profile_file, metadata_file, projection_file, integrity_file) -> dict`; verify identifiers/relationships |
-| `publication_materialize.materialize_publication_tables` | `(project, run_id, profile_file, metadata_file, projection_file, integrity_file, destination) -> dict`; write sorted CSV tables and manifest |
-| `publication_adapters.export_eml` | `(project, run_id, profile_file, metadata_file, schema_file, destination) -> dict`; compile EML and validate against local XSD |
-| `publication_adapters.export_dwca` | `(project, run_id, profile_file, metadata_file, projection_file, integrity_file, destination) -> dict`; create Darwin Core Archive |
-| `publication_adapters.validate_dwca_archive` | `(archive, schema_file=DWCA_META_XSD) -> dict`; validate DwC-A ZIP and `meta.xml` |
-| `eml_compiler.compile_eml_xml` | `(meta: ProjectMetadata, publication_date: str | None = None)`; compile EML XML |
+- `export_dwca(project, run_id, emit) -> dict`: write `dwca.zip` with one CSV per mapped table (`event.csv`, `occurrence.csv`), `meta.xml` and `eml.xml`. Core identifiers must be present and unique; extension records must refer to core records. Returns `export_id`, `archive_path`, `archive_sha256`, the rows per table and the dataset metadata revision.
+- `compile_eml(metadata, manifest, config, approval, summary) -> bytes`: EML 2.2.0 with title, creators, contacts, abstract, licence and a `methods` section that names the RUN, the rule file and rule set revision, every confirmed field with its answer revision and counts (values, zeros, missing, rejected, findings), every step with its purpose and the audit totals. It names no person who confirmed a decision. Validated against the bundled EML 2.2.0 schema.
+- `methods_paragraphs(manifest, config, approval, summary) -> list`: the method steps as text.
+- `validate_dwca_archive(archive) -> None`: validate `meta.xml` against the bundled TDWG text schema and every file reference and column index inside the ZIP.
 
-A preflight or materialization result with `publication_ready: false` is not a final publication approval.
-
-## 9. Error handling
-
-Typical errors include `ValueError` (invalid rule files, unconfirmed revisions, integrity failures), `OSError` (filesystem), SQLite exceptions, JSON Schema `ValidationError` and missing optional processing dependencies. Integrations should inspect `result` events, avoid manual edits to RUNs, and use recovery only after stopping writers.
+Not checked: Darwin Core term names against the term list, GBIF profiles, Frictionless validation of the tables.

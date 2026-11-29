@@ -1,5 +1,5 @@
 # Vendored third-party files (e.g. official schemas) stay byte-for-byte unchanged.
-exclude: ^vendor/
+exclude: ^src/fairmorph_engine/standards/
 
 repos:
   - repo: local

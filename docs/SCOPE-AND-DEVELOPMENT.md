@@ -18,8 +18,8 @@ These principles govern implementation expectations, **not an automated certific
 | Field definitions | Rule files with Table Schema field definitions (type, limits, missing values, meaning), append-only confirmations per field and rule set revision; only confirmed fields are applied | The guided field dialog in the Workbench; complete scientific validation |
 | Domain model | Not part of the current Engine | Entities such as events, occurrences and measurements with mappings derived from confirmed answers (funded phase) |
 | Audit | Every changed, rejected and out-of-limit value with source object, row and column; counts per field and step | Test reports for people; filtering and paging large audits |
-| Dataset metadata | Revisioned dataset title with separate approval, pinned by each RUN | Complete EML metadata and its Workbench dialog |
-| Publication | Verified Data Package path and separate EML/DwC-A adapters with profile, projection and integrity preflight | Generalized one-command publication, publisher-certified products, native PANGAEA/GeoJSON exports |
+| Dataset metadata | Revisioned title, people, abstract, language and licence with separate approval | Coverage, keywords, EML attribute lists |
+| Export | Data Package and Darwin Core Archive with EML from a verified RUN; Darwin Core mapping in the rule file | Frictionless validation, Darwin Core Data Package, Humboldt Extension, GeoJSON, GBIF profile checks |
 
 ### Tested evidence and its proper interpretation
 
@@ -35,6 +35,6 @@ FAIRmorph has **no AI runtime requirement**. Source-field descriptions may come 
 
 ## Further implementation areas
 
-The priority after a successful vertical test is to expose the existing Engine-owned decisions coherently through the separate Workbench, then strengthen generic publication projection and adapter integration, and finally broaden scientific datasets and production operations as separate validated milestones.
+The priority after a successful vertical test is to expose the existing Engine-owned decisions coherently through the separate Workbench, then broaden the export profiles, and finally broaden scientific datasets and production operations as separate validated milestones.
 
 For the actual commands, use the [user guide](USER-GUIDE.md); for contracts, use [data contracts](DATA-CONTRACTS.md); for architectural details, use [architecture](ARCHITECTURE.md).
