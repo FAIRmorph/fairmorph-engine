@@ -2,7 +2,9 @@
 
 import csv
 import json
+import os
 
+import pytest
 from typer.testing import CliRunner
 
 from fairmorph_engine.cli import app
@@ -17,9 +19,9 @@ def _result(response):
     return result["data"]
 
 
-def _run(tmp_path):
+def _run(tmp_path, project=None):
     runner = CliRunner()
-    project = tmp_path / "project"
+    project = project or tmp_path / "project"
     source = tmp_path / "source.csv"
     source.write_text("site,juveniles,adults\nA,0,2\nB,,3\n", encoding="utf-8")
     _result(runner.invoke(app, ["init-project", "--project", str(project)]))
@@ -124,5 +126,26 @@ def test_data_package_export_from_run(tmp_path):
         "datapackage.json",
         "observations.csv",
     ]
+    verified = _result(runner.invoke(app, ["verify-project", "--project", str(project)]))
+    assert verified["completed_runs"] == 1
+
+
+# In a SQLite URI "?", "#" and "%" are syntax; Windows forbids "?" in file names.
+FOLDER_NAMES = ["survey #2 100%"] + ([] if os.name == "nt" else ["survey?2"])
+
+
+@pytest.mark.parametrize("name", FOLDER_NAMES)
+def test_run_and_verify_in_folder_with_uri_characters(tmp_path, name):
+    runner, project, run_id = _run(tmp_path, tmp_path / name / "project")
+    verified = _result(runner.invoke(app, ["verify-project", "--project", str(project)]))
+    assert verified["completed_runs"] == 1
+    assert sorted(path.name for path in (tmp_path / name).iterdir()) == ["project"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows extended-length paths")
+def test_run_and_verify_with_windows_extended_length_path(tmp_path):
+    # The Workbench passes paths from Rust's canonicalize, which start with \\?\.
+    project = type(tmp_path)("\\\\?\\" + str(tmp_path.resolve() / "project"))
+    runner, project, run_id = _run(tmp_path, project)
     verified = _result(runner.invoke(app, ["verify-project", "--project", str(project)]))
     assert verified["completed_runs"] == 1

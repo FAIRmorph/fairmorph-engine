@@ -9,6 +9,7 @@ exhaust the process's open-file limit (``OSError: [Errno 24]``).
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 
@@ -33,6 +34,25 @@ def connect(database: Any, **kwargs: Any) -> sqlite3.Connection:
     try:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA synchronous=FULL")
+    except BaseException:
+        connection.close()
+        raise
+    return connection
+
+
+def connect_read_only(path: Path) -> sqlite3.Connection:
+    """Open an existing catalogue for reading only.
+
+    The path goes to SQLite as a file name, never inside a ``file:`` URI: in a
+    URI ``?``, ``#`` and ``%`` are syntax, so a folder named ``survey #2`` or a
+    Windows path with the ``\\\\?\\`` prefix would open a different, new and empty
+    database. ``query_only`` refuses every write on this connection.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(f"Catalogue missing: {path}")
+    connection = connect(path)
+    try:
+        connection.execute("PRAGMA query_only=ON")
     except BaseException:
         connection.close()
         raise

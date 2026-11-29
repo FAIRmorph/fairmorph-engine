@@ -24,7 +24,7 @@ from fairmorph_engine.core import rules as rule_files
 from fairmorph_engine.core.change_audit import ChangeAudit, values_frame
 from fairmorph_engine.core.field_values import read_source
 from fairmorph_engine.core.project import digest
-from fairmorph_engine.core.sqlite_connection import connect
+from fairmorph_engine.core.sqlite_connection import connect, connect_read_only
 from fairmorph_engine.core.steps import LINEAGE_PREFIX, execute_steps
 
 TRANSFORMATION_VERSION = rule_files.SCHEMA_VERSION
@@ -57,7 +57,7 @@ def bound_objects(project, config):
     if not catalog.is_file() or catalog.is_symlink():
         raise ValueError("Catalog missing")
     bound = []
-    with connect(f"file:{catalog.resolve()}?mode=ro", uri=True) as db:
+    with connect_read_only(catalog) as db:
         for name, binding in sorted(config["resources"].items()):
             row = db.execute(
                 "SELECT object_sha256 FROM source_resources WHERE resource_id=?",
