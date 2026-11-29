@@ -1,12 +1,11 @@
-"""Version-pinned field semantics and approved mapping registry (v0.12 foundation).
+"""Version-pinned field semantics registry.
 
-A technical import can exist without definitions or a mapping. Each definition
-revision is append-only; review is a separate event and never an implicit default.
+A technical import can exist without field definitions. Each definition revision
+is append-only; review is a separate event and never an implicit default.
 """
 
 import hashlib
 import json
-import re
 import sqlite3
 import uuid
 from datetime import UTC, datetime
@@ -60,25 +59,6 @@ def _catalog(project: Path) -> sqlite3.Connection:
         CREATE TABLE IF NOT EXISTS current_field_definitions (
           source_field_id TEXT PRIMARY KEY REFERENCES source_fields(source_field_id),
           revision_id TEXT NOT NULL REFERENCES field_definition_revisions(revision_id)
-        );
-        CREATE TABLE IF NOT EXISTS mapping_versions (
-          mapping_sha256 TEXT PRIMARY KEY,
-          mapping_id TEXT NOT NULL, version TEXT NOT NULL,
-          content_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('draft', 'approved')),
-          created_at TEXT NOT NULL, approved_by TEXT,
-          UNIQUE (mapping_id, version)
-        );
-        CREATE TABLE IF NOT EXISTS mapping_reviews (
-          review_id TEXT PRIMARY KEY,
-          mapping_sha256 TEXT NOT NULL REFERENCES mapping_versions(mapping_sha256),
-          decision TEXT NOT NULL CHECK(decision IN ('approved', 'rejected')),
-          reviewer TEXT NOT NULL, reviewed_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS mapping_field_bindings (
-          mapping_sha256 TEXT NOT NULL REFERENCES mapping_versions(mapping_sha256),
-          revision_id TEXT NOT NULL REFERENCES field_definition_revisions(revision_id),
-          target_field TEXT NOT NULL,
-          PRIMARY KEY(mapping_sha256, target_field)
         );
         """
     )
@@ -217,164 +197,4 @@ def review_field(project: Path, revision_id: str, reviewer: str, decision: str) 
         "decision": decision,
         "reviewer": reviewer,
         "reviewed_at": timestamp,
-    }
-
-
-def register_mapping(project: Path, mapping: dict) -> dict:
-    """Register an immutable mapping draft; approval is a separate review event."""
-    mapping_id, version = mapping.get("mapping_id"), mapping.get("version")
-    bindings = mapping.get("bindings")
-    if not isinstance(mapping_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", mapping_id):
-        raise ValueError("Invalid mapping identifier")
-    if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise ValueError("Mapping version must be SemVer")
-    if not isinstance(bindings, list) or not bindings:
-        raise ValueError("Mapping must declare nonempty field bindings")
-    targets = [b.get("target_field") for b in bindings]
-    if len(set(targets)) != len(targets) or any(not isinstance(t, str) or not t for t in targets):
-        raise ValueError("Duplicate or invalid mapping target")
-    checksum = digest(mapping)
-    with _catalog(project) as db:
-        for binding in bindings:
-            rid = binding.get("definition_revision_id")
-            field_id, _ = _ensure_revision(db, rid)
-            if binding.get("source_field_id") != field_id:
-                raise ValueError("Binding points to another source field")
-        existing = db.execute(
-            "SELECT mapping_sha256 FROM mapping_versions WHERE mapping_id=? AND version=?",
-            (mapping_id, version),
-        ).fetchone()
-        if existing and existing[0] != checksum:
-            raise ValueError("Mapping version is immutable; publish a new version")
-        db.execute(
-            "INSERT OR IGNORE INTO mapping_versions VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                checksum,
-                mapping_id,
-                version,
-                canonical_bytes(mapping).decode(),
-                "draft",
-                datetime.now(UTC).isoformat(),
-                None,
-            ),
-        )
-        for binding in bindings:
-            db.execute(
-                "INSERT OR IGNORE INTO mapping_field_bindings VALUES (?, ?, ?)",
-                (checksum, binding["definition_revision_id"], binding["target_field"]),
-            )
-    return {"mapping_id": mapping_id, "version": version, "sha256": checksum, "status": "draft"}
-
-
-def approve_mapping(project: Path, mapping_sha256: str, reviewer: str) -> dict:
-    """Approve an unchanged mapping version after all field semantics were reviewed."""
-    if not reviewer.strip():
-        raise ValueError("Mapping approval needs reviewer")
-    with _catalog(project) as db:
-        row = db.execute(
-            "SELECT content_json FROM mapping_versions WHERE mapping_sha256=?", (mapping_sha256,)
-        ).fetchone()
-        if row is None:
-            raise ValueError("Unknown mapping version")
-        mapping = json.loads(row[0])
-        if digest(mapping) != mapping_sha256:
-            raise ValueError("Corrupted mapping version")
-        if db.execute(
-            "SELECT 1 FROM mapping_reviews WHERE mapping_sha256=?", (mapping_sha256,)
-        ).fetchone():
-            raise ValueError("Mapping version already reviewed; create a new version")
-        for binding in mapping["bindings"]:
-            rid = binding["definition_revision_id"]
-            field_id, definition = _ensure_revision(db, rid)
-            if field_id != binding["source_field_id"]:
-                raise ValueError("Mapping field binding mismatch")
-            reviews = db.execute(
-                "SELECT decision FROM field_definition_reviews WHERE revision_id=?", (rid,)
-            ).fetchall()
-            if not reviews or reviews[-1][0] != "approved":
-                raise ValueError("Mapping requires approved field definition revisions")
-            current = db.execute(
-                "SELECT revision_id FROM current_field_definitions WHERE source_field_id=?",
-                (field_id,),
-            ).fetchone()
-            if current is None or current[0] != rid:
-                raise ValueError("Mapping approval requires current field definitions")
-            if binding["target_field"] == "individualCount":
-                if (
-                    definition.get("counting_unit") != "individual"
-                    or definition["value_semantics"]["zero_meaning"] == "unknown"
-                ):
-                    raise ValueError(
-                        "individualCount requires confirmed count unit and zero semantics"
-                    )
-        review_id = str(uuid.uuid4())
-        timestamp = datetime.now(UTC).isoformat()
-        db.execute(
-            "INSERT INTO mapping_reviews VALUES (?, ?, ?, ?, ?)",
-            (review_id, mapping_sha256, "approved", reviewer, timestamp),
-        )
-    return {
-        "mapping_sha256": mapping_sha256,
-        "review_id": review_id,
-        "reviewer": reviewer,
-        "reviewed_at": timestamp,
-        "status": "approved",
-    }
-
-
-def mapping_snapshot(project: Path, mapping_sha256: str) -> dict:
-    """Produce an immutable RUN input reference; reject draft mappings."""
-    with _catalog(project) as db:
-        row = db.execute(
-            "SELECT content_json, status FROM mapping_versions WHERE mapping_sha256=?",
-            (mapping_sha256,),
-        ).fetchone()
-        if row is None:
-            raise ValueError("RUN requires an approved mapping version")
-        approved = db.execute(
-            "SELECT decision FROM mapping_reviews WHERE mapping_sha256=?", (mapping_sha256,)
-        ).fetchone()
-        if not approved or approved[0] != "approved":
-            raise ValueError("RUN requires an approved mapping version")
-        mapping = json.loads(row[0])
-        if digest(mapping) != mapping_sha256:
-            raise ValueError("Mapping content hash mismatch")
-        revisions = []
-        source_resources = {}
-        for binding in mapping["bindings"]:
-            rid = binding["definition_revision_id"]
-            _, definition = _ensure_revision(db, rid)
-            reviews = db.execute(
-                "SELECT decision FROM field_definition_reviews WHERE revision_id=?", (rid,)
-            ).fetchall()
-            if not reviews or reviews[-1][0] != "approved":
-                raise ValueError("RUN mapping depends on unapproved definitions")
-            resource_id = definition["source_resource_id"]
-            source = db.execute(
-                "SELECT object_sha256 FROM source_resources WHERE resource_id=?", (resource_id,)
-            ).fetchone()
-            if source is None:
-                raise ValueError("Mapped source resource is missing")
-            source_resources[resource_id] = source[0]
-            revisions.append({"revision_id": rid, "sha256": digest(definition)})
-        for resource_id in mapping.get("auxiliary_resource_ids", []):
-            if resource_id == mapping["source_resource_id"]:
-                raise ValueError("Auxiliary resource duplicates primary mapping source")
-            source = db.execute(
-                "SELECT object_sha256 FROM source_resources WHERE resource_id=?", (resource_id,)
-            ).fetchone()
-            if source is None:
-                raise ValueError("Auxiliary source resource is missing")
-            source_resources[resource_id] = source[0]
-    return {
-        "mapping_id": mapping["mapping_id"],
-        "mapping_version": mapping["version"],
-        "mapping_sha256": mapping_sha256,
-        "relationships": mapping.get("relationships", []),
-        "field_definition_schema_sha256": digest(_field_schema()),
-        "field_definition_revisions": revisions,
-        "source_resources": [
-            {"resource_id": rid, "object_sha256": checksum}
-            for rid, checksum in sorted(source_resources.items())
-        ],
     }

@@ -28,20 +28,19 @@ Unchanged CSV / Parquet input files
       Independent target-specific export prototypes
 ```
 
-A separate **CSV external-profile path** (`stage-csv-mapping` / `approve-mapping` / `run-mapping`) remains for reference/CS-PHOC workflows. It emits `outputs/observations.parquet` and `audit/lineage.parquet`; its export adapter expects these specific artifacts. The generic DAG path emits named tables (and approved entity projections), `audit/pipeline.json`, and optional `audit/value_changes.parquet`; it does **not** automatically produce the CSV-profile lineage artifact. These paths must be reconciled **forward** in future work.
+There is one RUN path: a registered pipeline produces named tables (and approved entity projections), `audit/pipeline.json` and, when derived values change, `audit/value_changes.parquet`.
 
 ## 2. Responsibilities
 
 | Component | Responsibility |
 | --- | --- |
-| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a reviewed mapping or pinned pipeline |
+| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned pipeline |
 | `core.registry`, `core.entity_projection` | Append-only SourceFieldDefinition revisions, user confirmations, explicit SamplingEvent and optional Occurrence/MeasurementOrFact projection |
 | `core.schema_registry`, `core.domain_profiles` | Immutable, locally approved schema ID + SemVer + SHA pins; eight domain schema drafts and envelope; validate three live entity types |
 | `core.metadata_revisions` | Explicitly curated, user-approved metadata-envelope revisions and historical snapshots, separate from observation Parquet |
 | `core.relation_assertions` | Four event/occurrence/measurement relations, append-only assert/replace/retract, current view, historical RUN snapshot; type/cardinality/cycle checks |
 | `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators, per-step row summaries, changed-value audit, immutable published RUN/2 and replay verification |
-| `core.run_executor`, `core.profile`, `processing.tabular` | Separate CSV profile mapping execution and traditional reference lineage path |
-| `core.export`, `core.run_recovery` | Artifact/checksum verification, reference Data Package export, explicit indexed-RUN reconciliation |
+| `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
 | `core.publication_*`, `core.eml_compiler` | Independently controlled EML / Darwin Core adapter primitives; not complete generalized publication lifecycle |
 | Workbench / website | Separate frontend and product surfaces; the CS-PHOC automated test does **not** exercise the Workbench |
 
@@ -70,8 +69,6 @@ A separate **CSV external-profile path** (`stage-csv-mapping` / `approve-mapping
   exports/<export_id>/                    # separate versioned adapter outputs
 ```
 
-A **CSV-profile RUN** differs: it uses `outputs/observations.parquet`, `audit/lineage.parquet` and its own snapshots, as documented in [User Guide](USER-GUIDE.md). Do not conflate those artifacts with generic DAG/Entity provenance.
-
 ## 4. Scientific and schema invariants
 
 - **No inferred semantics.** Technical `entity_id` differs from scientific `event_id` / `occurrence_id`. SamplingEvent requires no coordinates, taxon, GPS, transect or Occurrence.
@@ -89,7 +86,7 @@ RUN creation uses staging and publication, and `verify-project` replays the gene
 
 ## 6. Validated coverage and remaining work
 
-The current Engine implements the core project/import, generic RUN, reviewed semantic mapping, selected domain relation, schema-pin and metadata mechanisms in a bounded technical proof of concept. The ordinary Engine CI exercises generic technical behavior with synthetic inputs. The independent [CS-PHOC validation repository](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) checks real research input against a **pinned** Engine version, including a generic RUN/2, but its DwC-A/TSV/GeoJSON test exporters are **dataset-specific code outside the Engine**.
+The current Engine implements the core project/import, generic RUN, reviewed entity projection, selected domain relation, schema-pin and metadata mechanisms in a bounded technical proof of concept. The ordinary Engine CI exercises generic technical behavior with synthetic inputs. The independent [CS-PHOC validation repository](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) checks real research input against a **pinned** Engine version, including a generic RUN/2, but its DwC-A/TSV/GeoJSON test exporters are **dataset-specific code outside the Engine**.
 
 Open implementation and assurance work includes broader Workbench field/profile interviews, generic publication projection and integration, additional independent datasets, more domain profiles, spatial-specialist validation, backups/recovery, multiwriter safety, distribution, and a stable migration/security model. A fully reviewed and approved scientific publication has not been demonstrated by the CS-PHOC test.
 

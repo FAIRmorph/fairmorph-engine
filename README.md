@@ -14,7 +14,7 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 | --- | --- | --- |
 | Import | Demonstrated | Original files are stored byte for byte in a SHA-256-addressed project store. |
 | Transform | Demonstrated | Declarative pipelines (Polars) produce verified RUNs with Parquet results. |
-| Review | Demonstrated | Versioned field definitions, mappings, profiles and metadata with explicit confirmation. |
+| Review | Demonstrated | Versioned field definitions, entity projections, profiles and metadata with explicit confirmation. |
 | Audit | Demonstrated | Each RUN records its inputs, configuration, row counts and checksums; integrity checks detect changes. |
 | Export | Partial | Data Package from a verified RUN; separate EML and Darwin Core Archive adapters. |
 | Frictionless validation, Excel and image metadata import | Planned | Part of the funded development phase. |
@@ -33,7 +33,7 @@ fairmorph-engine --help
 fairmorph-engine handshake
 ```
 
-Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, approve a mapping, run and verify a RUN and export a Data Package. Virtual environments, development install and platform notes: **[installation](INSTALL.md)**.
+Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, declare a pipeline, run and verify a RUN and export a Data Package. Virtual environments, development install and platform notes: **[installation](INSTALL.md)**.
 
 ## Documentation
 

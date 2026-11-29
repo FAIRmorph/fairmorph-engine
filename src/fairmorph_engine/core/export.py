@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import shutil
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -52,54 +51,86 @@ def verified_run(project: Path, run_id: str) -> tuple[Path, dict]:
             raise ValueError(f"Checksum mismatch for RUN artifact: {relative}")
     if sha256(run_dir / "inputs.snapshot.json") != manifest["input_snapshot_sha256"]:
         raise ValueError("RUN input snapshot mismatch")
-    if manifest["transformation_version"] == "fairmorph.pipeline/1":
-        from fairmorph_engine.core.pipeline_run import verify_pipeline_run
+    from fairmorph_engine.core.pipeline_run import verify_pipeline_run
 
-        verify_pipeline_run(project, run_dir, manifest)
-    else:
-        from fairmorph_engine.core.run_executor import verify_mapping_run
-
-        verify_mapping_run(project, run_dir, manifest)
+    verify_pipeline_run(project, run_dir, manifest)
     return run_dir, manifest
 
 
+_TABLE_SCHEMA_TYPES = (
+    ("Int", "integer"),
+    ("UInt", "integer"),
+    ("Float", "number"),
+    ("Decimal", "number"),
+    ("Boolean", "boolean"),
+    ("String", "string"),
+    ("Datetime", "datetime"),
+    ("Date", "date"),
+    ("Time", "time"),
+)
+
+
+def _table_schema_type(dtype) -> str:
+    """Map a Polars column type to a Table Schema field type; nothing is inferred."""
+    name = str(dtype)
+    for prefix, field_type in _TABLE_SCHEMA_TYPES:
+        if name.startswith(prefix):
+            return field_type
+    return "any"
+
+
 def export_data_package(project: Path, run_id: str, emit):
-    """Export CSV resources and checksums without modifying the source RUN."""
+    """Export the result tables of a verified RUN as CSV resources of a Data Package.
+
+    The package carries the RUN's output tables only; the audit stays with the RUN
+    and the export manifest references it. The descriptor is not validated with
+    Frictionless.
+    """
     run_dir, _ = verified_run(project, run_id)
     emit("progress", stage="EXPORTING", percentage=10, message="Verifying immutable RUN")
     from polars import read_parquet
 
+    outputs = [
+        item["name"]
+        for item in json.loads((run_dir / "audit" / "pipeline.json").read_text(encoding="utf-8"))[
+            "outputs"
+        ]
+    ]
+    names = [name.lower() for name in outputs]
+    if len(set(names)) != len(names):
+        raise ValueError("RUN output names differ only by letter case")
     export_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:12]
     staging = project / "exports" / f".pending-{export_id}"
     package = staging / "package"
     package.mkdir(parents=True, exist_ok=False)
     try:
-        for source, name in (
-            (run_dir / "outputs" / "observations.parquet", "observations.csv"),
-            (run_dir / "audit" / "lineage.parquet", "lineage.csv"),
-        ):
-            read_parquet(source).write_csv(package / name)
-        shutil.copyfile(run_dir / "reports" / "quality.json", package / "quality.json")
-        resources = [
-            {
-                "name": "observations",
-                "path": "observations.csv",
-                "format": "csv",
-                "mediatype": "text/csv",
-            },
-            {"name": "lineage", "path": "lineage.csv", "format": "csv", "mediatype": "text/csv"},
-            {
-                "name": "quality",
-                "path": "quality.json",
-                "format": "json",
-                "mediatype": "application/json",
-            },
-        ]
+        resources = []
+        for output, name in zip(outputs, names, strict=True):
+            frame = read_parquet(run_dir / "outputs" / f"{output}.parquet")
+            frame.write_csv(package / f"{name}.csv")
+            resources.append(
+                {
+                    "name": name,
+                    "path": f"{name}.csv",
+                    "format": "csv",
+                    "mediatype": "text/csv",
+                    "encoding": "utf-8",
+                    "schema": {
+                        "fields": [
+                            {"name": column, "type": _table_schema_type(dtype)}
+                            for column, dtype in frame.schema.items()
+                        ]
+                    },
+                }
+            )
         descriptor = {
-            "profile": "data-package",
-            "name": "fairmorph-run",
-            "title": "FAIRmorph verified RUN",
-            "description": "Verified immutable RUN observations and lineage; not a Darwin Core Archive.",
+            "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
+            "name": f"fairmorph-run-{run_id.lower()}",
+            "title": f"FAIRmorph RUN {run_id}",
+            "description": (
+                f"Result tables of the verified FAIRmorph RUN {run_id}. "
+                "The audit of the RUN stays in the FAIRmorph project."
+            ),
             "resources": resources,
         }
         write_json(package / "datapackage.json", descriptor)

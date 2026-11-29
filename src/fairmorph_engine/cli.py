@@ -96,65 +96,6 @@ def import_resource_command(
         raise typer.Exit(code=1) from error
 
 
-@app.command(name="stage-csv-mapping")
-def stage_csv_mapping_command(
-    project: Annotated[Path, typer.Option("--project")],
-    resource_id: Annotated[str, typer.Option("--resource-id")],
-    profile: Annotated[Path, typer.Option("--profile")],
-) -> None:
-    """Register an external mapping and field definitions as unapproved drafts."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.profile import stage_csv_mapping
-
-    try:
-        emit_event(
-            "result", status="success", data=stage_csv_mapping(project, resource_id, profile)
-        )
-    except (ValueError, OSError, KeyError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
-@app.command(name="approve-mapping")
-def approve_mapping_command(
-    project: Annotated[Path, typer.Option("--project")],
-    mapping_sha256: Annotated[str, typer.Option("--mapping-sha256")],
-    confirmed_by: Annotated[str, typer.Option("--confirmed-by")],
-) -> None:
-    """Explicitly approve a staged mapping and its field revisions."""
-    from fairmorph_engine.core.profile import approve_staged_mapping
-
-    try:
-        emit_event(
-            "result",
-            status="success",
-            data=approve_staged_mapping(project, mapping_sha256, confirmed_by),
-        )
-    except (ValueError, OSError, KeyError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
-@app.command(name="run-mapping")
-def run_mapping_command(
-    project: Annotated[Path, typer.Option("--project", help="Initialized FAIRmorph project")],
-    mapping_sha256: Annotated[
-        str, typer.Option("--mapping-sha256", help="Approved mapping SHA-256")
-    ],
-) -> None:
-    """Execute a reviewed mapping and publish a checksummed RUN."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.run_executor import execute_mapping_run
-
-    try:
-        execute_mapping_run(project, mapping_sha256, emit_event)
-    except (ValueError, RuntimeError, OSError, KeyError, ImportError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
 @app.command(name="verify-project")
 def verify_project_command(
     project: Annotated[Path, typer.Option("--project", help="Existing FAIRmorph project")],
@@ -185,36 +126,13 @@ def reconcile_runs_command(
         raise typer.Exit(code=1) from error
 
 
-@app.command(name="select-mapping")
-def select_mapping_command(
-    project: Annotated[Path, typer.Option("--project", help="Existing FAIRmorph project")],
-    mapping_sha256: Annotated[
-        str, typer.Option("--mapping-sha256", help="Explicitly approved mapping revision")
-    ],
-) -> None:
-    """Pin an approved mapping in project.json without changing Data Package descriptors."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.project_execution import select_project_mapping
-
-    try:
-        emit_event(
-            "result",
-            status="success",
-            data=select_project_mapping(project, mapping_sha256),
-        )
-    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
 @app.command(name="run-pipeline")
 def run_pipeline_command(
     project: Annotated[
-        Path, typer.Option("--project", help="Project with explicitly selected mapping")
+        Path, typer.Option("--project", help="Project with an explicitly selected pipeline")
     ] = Path("."),
 ) -> None:
-    """Execute the project's approved mapping using the immutable RUN/2 publisher."""
+    """Execute the project's selected pipeline using the immutable RUN/2 publisher."""
     from jsonschema.exceptions import ValidationError
 
     from fairmorph_engine.core.project_execution import execute_project_run
@@ -551,10 +469,6 @@ def handshake() -> None:
                 "poc",
                 "init-project",
                 "import-resource",
-                "stage-csv-mapping",
-                "approve-mapping",
-                "run-mapping",
-                "select-mapping",
                 "run-pipeline",
                 "register-pipeline",
                 "select-pipeline",

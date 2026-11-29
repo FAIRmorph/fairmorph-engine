@@ -112,3 +112,46 @@ def test_rejects_unsupported_operator_and_cycle():
             },
             {},
         )
+
+
+def _join(cardinality, **options):
+    return {
+        "schema_version": "fairmorph.pipeline/1",
+        "steps": [
+            step(
+                "link",
+                "table.join/1",
+                ["primary", "lookup"],
+                "linked",
+                keys=["key"],
+                cardinality=cardinality,
+                **options,
+            )
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("primary", "lookup", "cardinality", "error"),
+    [
+        ({"key": ["A", "B"]}, {"key": ["A"]}, "m:1", "unmatched"),
+        ({"key": ["A", "A"]}, {"key": ["A"]}, "1:1", "left-hand"),
+        ({"key": ["A"]}, {"key": ["A", "A"]}, "m:1", "right-hand"),
+        ({"key": [None]}, {"key": ["A"]}, "m:1", "nulls"),
+    ],
+)
+def test_join_rejects_keys_that_break_the_declared_relationship(
+    primary, lookup, cardinality, error
+):
+    frames = {"primary": pl.DataFrame(primary), "lookup": pl.DataFrame(lookup)}
+    with pytest.raises(ValueError, match=error):
+        execute_pipeline(_join(cardinality), frames)
+
+
+def test_join_keeps_unmatched_rows_only_when_configured():
+    frames = {
+        "primary": pl.DataFrame({"key": ["A", "B"], "count": [1, 2]}),
+        "lookup": pl.DataFrame({"key": ["A"], "label": ["x"]}),
+    }
+    linked = execute_pipeline(_join("m:1", require_match=False), frames)["linked"]
+    assert linked["label"].to_list() == ["x", None]

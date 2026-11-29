@@ -1,5 +1,6 @@
 """Project-pinned generic DAG to immutable RUN/2."""
 
+import csv
 import hashlib
 import json
 import os
@@ -9,14 +10,27 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 
 from fairmorph_engine.core.change_audit import ChangeAudit
 from fairmorph_engine.core.pipeline import execute_pipeline
 from fairmorph_engine.core.project import digest
 from fairmorph_engine.core.registry import canonical_bytes
-from fairmorph_engine.core.run_executor import _validate_contract, _write_json
 from fairmorph_engine.core.sqlite_connection import connect
+
+
+def _write_json(path: Path, value: dict) -> None:
+    """Write a new JSON artefact; never overwrite an existing one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as target:
+        json.dump(value, target, sort_keys=True, indent=2, ensure_ascii=False)
+        target.write("\n")
+
+
+def _validate_contract(name: str, document: dict) -> None:
+    target = Path(__file__).resolve().parents[1] / "contracts" / f"{name}.schema.json"
+    schema = json.loads(target.read_text(encoding="utf-8"))
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(document)
 
 
 def pipeline_path(project, sha):
@@ -111,6 +125,25 @@ def load_pipeline(project, sha):
     return config
 
 
+def _check_csv_structure(path: Path) -> None:
+    """Reject CSV files whose rows do not match the header.
+
+    Polars would fill a short row with nulls, turning a malformed row into
+    missing values without any record of it.
+    """
+    with path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        try:
+            header = next(reader)
+        except StopIteration as error:
+            raise ValueError("CSV source has no header row") from error
+        if len(header) != len(set(header)):
+            raise ValueError("CSV header contains duplicate column names")
+        for row in reader:
+            if len(row) != len(header):
+                raise ValueError(f"Malformed CSV row at line {reader.line_num}")
+
+
 def resolve_resources(project, config):
     frames, pins = {}, []
     catalog = project / "catalog" / "catalog.sqlite"
@@ -131,9 +164,11 @@ def resolve_resources(project, config):
             path = project / relative
             if not path.is_file() or path.is_symlink() or digest(path) != sha:
                 raise ValueError("Immutable source missing or modified")
-            frames[name] = (
-                pl.read_csv(path) if binding["format"] == "csv" else pl.read_parquet(path)
-            )
+            if binding["format"] == "csv":
+                _check_csv_structure(path)
+                frames[name] = pl.read_csv(path)
+            else:
+                frames[name] = pl.read_parquet(path)
             pins.append(
                 {
                     "name": name,
