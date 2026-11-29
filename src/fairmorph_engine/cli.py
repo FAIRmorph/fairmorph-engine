@@ -126,39 +126,13 @@ def reconcile_runs_command(
         raise typer.Exit(code=1) from error
 
 
-def _fail(error: Exception) -> None:
-    from fairmorph_engine.core.rules import ApprovalRequired
-
-    code = "approval_required" if isinstance(error, ApprovalRequired) else None
-    emit_event("result", status="error", message=str(error), **({"code": code} if code else {}))
-    raise typer.Exit(code=1) from error
-
-
-@app.command(name="register-rules")
-def register_rules_command(
-    project: Annotated[Path, typer.Option("--project")],
-    definition: Annotated[Path, typer.Option("--definition", help="Rule file (JSON) to register")],
+@app.command(name="run-pipeline")
+def run_pipeline_command(
+    project: Annotated[
+        Path, typer.Option("--project", help="Project with an explicitly selected pipeline")
+    ] = Path("."),
 ) -> None:
-    """Register a rule file content-addressed in the project; nothing is confirmed."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.pipeline_run import register_pipeline
-
-    try:
-        if not definition.is_file() or definition.is_symlink():
-            raise ValueError("Rule file must be a regular file")
-        config = json.loads(definition.read_text(encoding="utf-8"))
-        emit_event("result", status="success", data=register_pipeline(project, config))
-    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
-        _fail(error)
-
-
-@app.command(name="select-rules")
-def select_rules_command(
-    project: Annotated[Path, typer.Option("--project")],
-    rules_sha256: Annotated[str, typer.Option("--rules-sha256")],
-) -> None:
-    """Pin one registered rule file in project.json."""
+    """Execute the project's selected pipeline using the immutable RUN/2 publisher."""
     from jsonschema.exceptions import ValidationError
 
     from fairmorph_engine.core.project_execution import select_project_rules
@@ -520,11 +494,9 @@ def handshake() -> None:
                 "poc",
                 "init-project",
                 "import-resource",
-                "register-rules",
-                "select-rules",
-                "show-rules",
-                "confirm-rules",
-                "run",
+                "run-pipeline",
+                "register-pipeline",
+                "select-pipeline",
                 "confirm-projection",
                 "assert-relation",
                 "replace-relation",

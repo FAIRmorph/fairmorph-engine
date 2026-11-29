@@ -1,6 +1,6 @@
 # User guide
 
-This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a rule file. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
+This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a declarative pipeline. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
 
 **Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. Field semantics, entity profiles and relations are described in [Generic project pipelines](project-driven-run.md).
 
@@ -35,53 +35,20 @@ fairmorph-engine import-resource --project ./survey.fairmorph --source ./survey.
 
 The import creates a project, stores unchanged source bytes under `objects/sha256/`, and emits a JSON-line result with `resource_id` and `sha256`. **Copy the returned `resource_id`.** A source import has no scientific approval and produces no transformed output.
 
-## 2. Write the rule file
+## 2. Declare the pipeline
 
-A rule file holds every decision a RUN depends on: what each field holds and which values are valid, and the transformation steps. Create `rules.json` and replace `RESOURCE_ID` with the value returned above:
+Create `pipeline.json` and replace `RESOURCE_ID` with the value returned above:
 
 ```json
 {
-  "schema_version": "fairmorph.rules/1",
-  "title": "Example survey",
+  "schema_version": "fairmorph.pipeline/1",
   "resources": {"survey": {"resource_id": "RESOURCE_ID", "format": "csv"}},
-  "fields": [
-    {
-      "resource": "survey",
-      "name": "oak_count",
-      "type": "integer",
-      "description": "Number of oak trees counted at the site",
-      "constraints": {"minimum": 0},
-      "missingValues": [""],
-      "fairmorph": {
-        "status": "defined",
-        "counting_unit": "tree",
-        "zero_meaning": "true_zero",
-        "missing_meanings": {"": "no count was made"}
-      }
-    },
-    {
-      "resource": "survey",
-      "name": "pine_count",
-      "type": "integer",
-      "description": "Number of pine trees counted at the site",
-      "constraints": {"minimum": 0},
-      "missingValues": [""],
-      "fairmorph": {
-        "status": "defined",
-        "counting_unit": "tree",
-        "zero_meaning": "true_zero",
-        "missing_meanings": {"": "no count was made"}
-      }
-    }
-  ],
   "steps": [
     {
       "id": "to-long",
       "operator": "table.unpivot/1",
       "inputs": ["survey"],
       "output": "long",
-      "purpose": "One row per site and tree type.",
-      "uses": ["survey/oak_count", "survey/pine_count"],
       "parameters": {
         "identifiers": ["site_id"],
         "columns": ["oak_count", "pine_count"],
@@ -94,8 +61,6 @@ A rule file holds every decision a RUN depends on: what each field holds and whi
       "operator": "table.filter/1",
       "inputs": ["long"],
       "output": "counts",
-      "purpose": "Leave out cells where no count was made.",
-      "uses": ["survey/oak_count", "survey/pine_count"],
       "parameters": {"predicate": {"column": "count", "op": "is_not_null", "value": null}}
     }
   ],
@@ -103,9 +68,7 @@ A rule file holds every decision a RUN depends on: what each field holds and whi
 }
 ```
 
-Field definitions follow [Table Schema](https://datapackage.org/standard/table-schema/) (`type`, `description`, `constraints`, `missingValues`); the `fairmorph` object adds what Table Schema does not cover, such as the counting unit and the meaning of zero and of each missing-value token. Each step states its `purpose` and the fields it `uses`, and uses only allowlisted operators; the Engine executes no user code. Leaving out the blank cell is the explicit step `drop-empty`, not an implicit default.
-
-The expected result is:
+The pipeline uses only allowlisted operators; the Engine executes no user code. Leaving out the blank cell is the explicit step `drop-empty`, not an implicit default. The expected result is:
 
 | `site_id` | `source_column` | `count` |
 | --- | --- | ---: |
@@ -117,25 +80,15 @@ The expected result is:
 
 There is **no `S03 / oak_count` row**, because that source cell is blank. Both zeros are kept.
 
-## 3. Register, confirm and run
+## 3. Register, select and run
 
 ```bash
-fairmorph-engine register-rules --project ./survey.fairmorph --definition ./rules.json
-fairmorph-engine select-rules --project ./survey.fairmorph --rules-sha256 RULES_SHA256
-fairmorph-engine run --project ./survey.fairmorph
+fairmorph-engine register-pipeline --project ./survey.fairmorph --definition ./pipeline.json
+fairmorph-engine select-pipeline --project ./survey.fairmorph --pipeline-sha256 PIPELINE_SHA256
+fairmorph-engine run-pipeline --project ./survey.fairmorph
 ```
 
-Use the `rules_sha256` returned by `register-rules`. Registration stores the rule file content-addressed under `configurations/rules/`; selection pins exactly that revision in `project.json`. Nothing is confirmed yet, so `run` stops with `"code": "approval_required"` and names what is unconfirmed: the rule set and both fields.
-
-```bash
-fairmorph-engine show-rules --project ./survey.fairmorph --rules-sha256 RULES_SHA256
-fairmorph-engine confirm-rules --project ./survey.fairmorph --rules-sha256 RULES_SHA256 --confirmed-by example-curator
-fairmorph-engine run --project ./survey.fairmorph
-```
-
-`show-rules` lists the revision and confirmation of the rule set and of every field. `confirm-rules` records that the named person accepts the rule set and all defined fields; `--field survey/oak_count` confirms a single field instead. On real data, `--confirmed-by` must name the responsible person. A confirmation applies to a field revision, so it stays valid in later rule files in which that field is unchanged.
-
-The run prints JSON-line progress and a final result with a **new `run_id`**, the row count of each output (`counts`: 5 rows) and the number of changed, rejected and out-of-limit values (all 0 here).
+Use the `pipeline_sha256` returned by `register-pipeline`. Registration stores the pipeline content-addressed under `configurations/pipelines/`; selection pins exactly that revision in `project.json`. The run prints JSON-line progress and a final result containing a **new `run_id`** and the row count of each output (`counts`: 5 rows).
 
 ## 4. Verify, inspect and export
 
@@ -161,14 +114,13 @@ survey.fairmorph/
   catalog/catalog.sqlite
   objects/sha256/<prefix>/<full-sha256>
   imports/...
-  configurations/rules/<rules-sha256>.json
+  configurations/pipelines/<pipeline-sha256>.json
   runs/<run-id>/
     manifest.json
     inputs.snapshot.json
     configuration.snapshot.json
     outputs/counts.parquet
-    audit/values.parquet
-    audit/summary.json
+    audit/pipeline.json
     reports/quality.json
   exports/<export-id>/
     export-manifest.json
@@ -176,9 +128,7 @@ survey.fairmorph/
     package/counts.csv
 ```
 
-The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
-
-A value outside a limit is kept unchanged and only reported. A cell that cannot be read as the field's type is held as missing in the result and listed with its original text.
+`audit/pipeline.json` records the rows each step read and wrote (here 3 → 6 → 5); values changed by `table.derive/1` are listed individually in `audit/value_changes.parquet`. The manifest hashes every artefact, and `verify-project` re-runs the pinned pipeline to check them.
 
 `export-package` writes the RUN's output tables as CSV resources of a Data Package with a basic Table Schema per resource. It is not yet validated with Frictionless and carries no field descriptions. It is **not** a Darwin Core Archive, EML submission or PANGAEA deposition.
 
@@ -187,18 +137,17 @@ A value outside a limit is kept unchanged and only reported. A cell that cannot 
 | Goal | Entry point | What it demonstrates |
 | --- | --- | --- |
 | Import only | `init-project`, `import-resource` | Unchanged source identity and catalog |
-| Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN/2, value-level audit |
+| Reproducible transformations | `register-pipeline`, `select-pipeline`, `run-pipeline` | Declarative operators, immutable RUN/2, row counts and value-change audit |
 | Data Package | `export-package` | Output tables of one verified RUN as CSV with a Data Package descriptor |
-| Scientific entities | Rule file plus `SourceFieldDefinition` approvals, installed profile bindings and `confirm-projection` | Semantic entity output with exact approved schema and revision pins |
+| Scientific entities | Pipeline plus `SourceFieldDefinition` approvals, installed profile bindings and `confirm-projection` | Semantic entity output with exact approved schema and revision pins |
 | Publication-oriented materialization | Explicit publication profile, metadata, projection and integrity documents | Separate EML/DwC-A APIs; not a universal one-command exporter |
 
 For entities, profiles and relations follow [project-driven RUN](project-driven-run.md), [contracts](DATA-CONTRACTS.md) and the [API reference](API-REFERENCE.md).
 
 ## 6. Common failures and operational limits
 
-- **Changed input:** Import the new bytes as a *new* source and bind the rule file to its `resource_id`. Do not rewrite a stored original.
-- **Rule file validation error:** Check operator names, parameters, field names against the original CSV header, that every step has a `purpose`, that `uses` names defined fields, and that every published output is produced by a step.
-- **Approval required:** Confirm the rule set or the named fields with `confirm-rules`. A changed field definition is a new revision and needs a new confirmation.
+- **Changed input:** Import the new bytes as a *new* source and bind the pipeline to its `resource_id`. Do not rewrite a stored original.
+- **Pipeline validation error:** Check operator names, parameters, column names against the original CSV header, and that every published output is produced by a step.
 - **Malformed CSV:** A row with more or fewer fields than the header is rejected with its line number instead of being read as missing values.
 - **Existing project directory:** `init-project` rejects overwriting. Use a new project location for a fresh demonstration.
 - **Failed or interrupted RUN:** Do not delete partially written project state manually. Follow [RUN recovery](RUN-RECOVERY.md) and inspect `verify-project` / `reconcile-runs`.

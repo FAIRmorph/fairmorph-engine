@@ -10,20 +10,18 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | --- | --- | --- |
 | `init-project` | `--project PATH`, optional `--name TEXT` | Initialize project directories and SQLite |
 | `import-resource` | `--project PATH --source FILE --role ROLE` | Import unchanged bytes; return `resource_id` |
-| `register-rules` | `--project PATH --definition FILE` | Register a rule file (field definitions, steps, optional entity mappings); nothing is confirmed |
-| `show-rules` | `--project PATH --rules-sha256 HASH` | Show a rule file with the revision and confirmation of the rule set and every field |
-| `confirm-rules` | `--project PATH --rules-sha256 HASH --confirmed-by USER [--field RESOURCE/NAME ...]` | Confirm the rule set and all defined fields, or only the named fields |
-| `confirm-projection` | `--project PATH --rules-sha256 HASH --confirmed-by USER` | Confirm exact field-revision pins and entity projection as the responsible user |
-| `assert-relation` | `--project PATH --rules-sha256 HASH --predicate NAME --subject-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Register a user-confirmed append-only typed relation |
-| `replace-relation` | `--project PATH --rules-sha256 HASH --relation-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Replace the target via a new assertion |
-| `retract-relation` | `--project PATH --rules-sha256 HASH --relation-id ID --confirmed-by USER --source-reference TEXT` | Revoke current relation without erasing history |
-| `show-relations` | `--project PATH --rules-sha256 HASH` | Inspect current confirmed relation snapshot and profile pins |
+| `register-pipeline` | `--project PATH --definition FILE` | Register a versioned declarative DAG and optional entity mappings |
+| `confirm-projection` | `--project PATH --pipeline-sha256 HASH --confirmed-by USER` | Confirm exact field-revision pins and entity projection as the responsible user |
+| `assert-relation` | `--project PATH --pipeline-sha256 HASH --predicate NAME --subject-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Register a user-confirmed append-only typed relation |
+| `replace-relation` | `--project PATH --pipeline-sha256 HASH --relation-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Replace the target via a new assertion |
+| `retract-relation` | `--project PATH --pipeline-sha256 HASH --relation-id ID --confirmed-by USER --source-reference TEXT` | Revoke current relation without erasing history |
+| `show-relations` | `--project PATH --pipeline-sha256 HASH` | Inspect current confirmed relation snapshot and profile pins |
 | `install-profile-contracts` | `--project PATH --confirmed-by USER` | Explicitly approve/install eight local domain schemas and the metadata envelope |
 | `profile-bindings` | `--project PATH --entities SamplingEvent,MeasurementOrFact` | Return verified schema ID, SemVer and SHA pins to put in a pipeline |
-| `record-metadata` | `--project PATH --rules-sha256 HASH --entity-type KIND --entity-id ID --attributes FILE --provenance FILE --source SOURCE --confirmed-by USER [--parent-revision-id ID]` | Append a reviewed domain metadata envelope revision |
-| `show-metadata-snapshot` | `--project PATH --rules-sha256 HASH` | Inspect active pinned metadata revisions |
-| `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
-| `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
+| `record-metadata` | `--project PATH --pipeline-sha256 HASH --entity-type KIND --entity-id ID --attributes FILE --provenance FILE --source SOURCE --confirmed-by USER [--parent-revision-id ID]` | Append a reviewed domain metadata envelope revision |
+| `show-metadata-snapshot` | `--project PATH --pipeline-sha256 HASH` | Inspect active pinned metadata revisions |
+| `select-pipeline` | `--project PATH --pipeline-sha256 HASH` | Select a confirmed project DAG revision |
+| `run-pipeline` | `--project PATH` | Run the selected pipeline and publish RUN/2 |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
 | `verify-project` | `--project PATH` | Read-only integrity and index checks |
 | `reconcile-runs` | `--project PATH` | Explicitly repair interrupted RUN publication |
@@ -68,15 +66,18 @@ The publication adapters are Python APIs; `cli.py` does not expose a complete pu
 
 This is a **vertical proof of concept**, not a complete production schema or publication adapter. The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See `docs/project-driven-run.md` and [generic project-driven RUN](project-driven-run.md).
 
-## 6. Field definitions and value audit
+## 6. Sparse changed-value audit for generic DAG RUN/2
+
+- `core.pipeline.execute_pipeline(config, resources, on_step=...)`: optionally report each executed operator with input/output frames to an observer; does not change the registered DAG contract.
+- `core.change_audit.ChangeAudit`: collect per-step row counts and differences of directly comparable `table.derive/1` values without materializing a source-cell table.
+- `core.pipeline_run.execute_pipeline_run`: always write the checksummed `audit/pipeline.json` with `step_audit`; write `audit/value_changes.parquet` **only when actual differences occur**.
+- `core.pipeline_run.verify_pipeline_run`: reconstruct the pinned source/DAG outputs, step counts and optional change events; reject modified data or audit entries, including after a forged audit file hash.
 
 - `core.field_values.read_source(name, path, fmt, fields, object_sha)`: read one CSV source with its confirmed fields: missing-value tokens become missing, other cells are converted to the field type (or rejected), limits produce findings; adds the `__fm_row__<resource>` source-row column.
 - `core.pipeline.execute_pipeline(config, resources, on_step=...)`: run the allowlisted operators; source-row columns are carried through every operator.
 - `core.change_audit.ChangeAudit`: track the source column of every table column (including after joins and wide-to-long steps), record each value a `table.derive/1` step changes with its source location, and count rows per step.
 - `core.pipeline_run.execute_pipeline_run`: check confirmations, apply fields and steps, write outputs, `audit/values.parquet` and `audit/summary.json`.
 - `core.pipeline_run.verify_pipeline_run`: replay the pinned rule file and reject modified outputs, audit entries, summaries or confirmation records, including after a forged audit file hash.
-
-A value derived from several columns (for example a concatenated identifier) has no single source value; the summary counts such fields under `derived_fields` with `baseline: null`.
 
 ## 7. Versioned domain relations
 

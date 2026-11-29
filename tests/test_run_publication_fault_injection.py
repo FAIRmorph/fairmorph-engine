@@ -39,7 +39,7 @@ def _prepare(tmp_path):
         ],
         "outputs": ["observations"],
     }
-    sha = register_confirmed(project, config)
+    sha = pipeline_run.register_pipeline(project, config)["pipeline_sha256"]
     return project, sha
 
 

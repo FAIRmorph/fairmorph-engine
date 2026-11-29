@@ -92,7 +92,7 @@ def export_data_package(project: Path, run_id: str, emit):
 
     outputs = [
         item["name"]
-        for item in json.loads((run_dir / "audit" / "summary.json").read_text(encoding="utf-8"))[
+        for item in json.loads((run_dir / "audit" / "pipeline.json").read_text(encoding="utf-8"))[
             "outputs"
         ]
     ]

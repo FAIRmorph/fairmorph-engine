@@ -9,7 +9,6 @@ from typer.testing import CliRunner
 from fairmorph_engine.cli import app
 from fairmorph_engine.core.publication_integrity import validate_publication_integrity
 from fairmorph_engine.core.publication_materialize import materialize_publication_tables
-from tests.rules_helper import as_rules
 
 
 def _result(response):
@@ -79,28 +78,21 @@ def _run(tmp_path):
         "outputs": ["observations"],
     }
     definition = tmp_path / "pipeline.json"
-    definition.write_text(json.dumps(as_rules(pipeline)), encoding="utf-8")
+    definition.write_text(json.dumps(pipeline), encoding="utf-8")
     registered = _result(
         runner.invoke(
             app,
-            ["register-rules", "--project", str(project), "--definition", str(definition)],
+            ["register-pipeline", "--project", str(project), "--definition", str(definition)],
         )
     )
     _result(
         runner.invoke(
             app,
-            ["confirm-rules", "--project", str(project)]
-            + ["--rules-sha256", registered["rules_sha256"], "--confirmed-by", "curator"],
+            ["select-pipeline", "--project", str(project)]
+            + ["--pipeline-sha256", registered["pipeline_sha256"]],
         )
     )
-    _result(
-        runner.invoke(
-            app,
-            ["select-rules", "--project", str(project)]
-            + ["--rules-sha256", registered["rules_sha256"]],
-        )
-    )
-    run = _result(runner.invoke(app, ["run", "--project", str(project)]))
+    run = _result(runner.invoke(app, ["run-pipeline", "--project", str(project)]))
     return runner, project, run["run_id"]
 
 
