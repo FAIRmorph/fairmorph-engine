@@ -28,19 +28,11 @@ ENV/
 coverage.xml
 htmlcov/
 
-# Linter and tool caches (Ruff, pre-commit, mypy)
+# Linter and tool caches (Ruff, mypy)
 .ruff_cache/
-.pre-commit-cache/
 .mypy_cache/
 
-# PyInstaller artefacts
-*.manifest
-
-# Local data and test databases (DuckDB, GeoPackage WAL/SHM locks)
-*.duckdb
-*.duckdb.wal
-*.gpkg-wal
-*.gpkg-shm
+# SQLite write-ahead log and shared-memory files
 *.sqlite-wal
 *.sqlite-shm
 

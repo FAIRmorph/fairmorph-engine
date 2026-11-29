@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [
-    { name = "FAIRmorph Team", email = "contact@fairmorph.org" }
+    { name = "Titus Keuler", email = "contact@fairmorph.org" }
 ]
 keywords = [
     "biodiversity-data",
@@ -57,6 +57,22 @@ Homepage = "https://www.fairmorph.org"
 Documentation = "https://github.com/fairmorph/fairmorph-engine/blob/main/README.md"
 Repository = "https://github.com/fairmorph/fairmorph-engine"
 Issues = "https://github.com/fairmorph/fairmorph-engine/issues"
+
+# Descriptive metadata for CITATION.cff and codemeta.json; both files are
+# generated from this file, NOTICE and CHANGELOG.md by
+# scripts/software_metadata.py in FAIRmorph/.github.
+[tool.fairmorph.metadata]
+title = "FAIRmorph Engine"
+identifier = "org.fairmorph.engine"
+development-status = "wip"
+date-created = "2026-10-27"
+programming-languages = ["Python"]
+operating-systems = ["Linux", "Windows", "macOS"]
+application-category = "Scientific Data Curation, Python CLI"
+continuous-integration = "test.yaml"
+build-instructions = "INSTALL.md"
+documentation = "docs/README.md"
+related-repositories = ["fairmorph-workbench", "fairmorph-validations"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
