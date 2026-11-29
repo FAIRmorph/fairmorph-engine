@@ -6,6 +6,13 @@ on:
   workflow_dispatch:
 
 jobs:
+  metadata:
+    name: Software metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FAIRmorph/.github/actions/software-metadata@main
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:

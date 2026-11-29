@@ -2,16 +2,7 @@
 exclude: ^src/fairmorph_engine/standards/
 
 repos:
-  - repo: local
-    hooks:
-      - id: sync-metadata
-        name: Sync Engine Metadata
-        entry: python scripts/sync_metadata.py
-        language: system
-        pass_filenames: false
-        files: ^(pyproject\.toml|CITATION\.cff|codemeta\.json)$
-
-  # Hygiene (endings, whitespaces, large files check)
+  # Hygiene: line endings, trailing whitespace, YAML, large files
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
@@ -20,12 +11,10 @@ repos:
       - id: check-yaml
       - id: check-added-large-files
 
-  # Ruff: Extrem schnelles Linting & Formatting
+  # Ruff: linting with automatic fixes, then formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.3
     hooks:
-      # Linter & automatische Fixes (Imports etc.)
       - id: ruff
         args: [ --fix ]
-      # Formatierung
       - id: ruff-format
