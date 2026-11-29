@@ -187,6 +187,38 @@ class ChangeAudit:
             }
         )
 
+    def column_origins(self, tables: dict[str, pl.DataFrame], names: list[str]) -> dict:
+        """Name, per published table and column, the source column its values come from.
+
+        ``{"source": "<resource>/<column>"}`` when all values come from one source
+        column; after ``table.unpivot/1`` ``{"source_by": <variable column>, "sources":
+        {<label>: "<resource>/<column>"}}``, where each row's label names the source
+        column of its value; ``None`` when the origin is not known.
+        """
+        result = {}
+        for name in names:
+            frame = tables[name]
+            table = self.provenance.get(name, {})
+            columns = {}
+            for column in _data_columns(frame):
+                origin = table.get(column)
+                if origin is None:
+                    columns[column] = None
+                elif origin[0] == "column":
+                    columns[column] = {"source": f"{origin[1]}/{origin[2]}"}
+                elif origin[1] in frame.columns:
+                    columns[column] = {
+                        "source_by": origin[1],
+                        "sources": {
+                            label: f"{item[1]}/{item[2]}"
+                            for label, item in sorted(origin[2].items())
+                        },
+                    }
+                else:
+                    columns[column] = None
+            result[name] = columns
+        return result
+
 
 def values_frame(entries: list[dict]) -> pl.DataFrame:
     """Return audit entries in a stable order as one table."""

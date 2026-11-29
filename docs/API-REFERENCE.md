@@ -18,8 +18,9 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
 | `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
 | `show-run` | `--project PATH --run-id ID [--limit N]` | Verify a RUN and show its confirmations, counts per field and step, up to `N` (default 1000) audit entries with source file, row and column, and its exports |
+| `list-runs` | `--project PATH` | List all RUNs in the order they were made, each with rule file, rule set revision, the revision and counts of every field (answer revisions) and audit counts; checks artefact checksums, does not re-execute |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
-| `export-dwca` | `--project PATH --run-id ID` | Export a verified RUN as a Darwin Core Archive with EML metadata, using the rule file's `mappings.dwca` and the approved dataset metadata |
+| `export-dwca` | `--project PATH --run-id ID` | Export a verified RUN as a Darwin Core Archive with EML metadata, using the rule file's `mappings.dwca` and the approved dataset metadata; sets `occurrenceStatus` from the confirmed meaning of zero and reports it in `derived_terms` |
 | `verify-project` | `--project PATH` | Read-only integrity and index checks |
 | `reconcile-runs` | `--project PATH` | Explicitly repair interrupted RUN publication |
 | `stage-dataset-metadata` | `--project PATH` | Register the project's dataset metadata draft as a new, unapproved revision |

@@ -25,8 +25,8 @@ def validate_contract(name: str, document: dict) -> None:
 _RUN_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$")
 
 
-def verified_run(project: Path, run_id: str) -> tuple[Path, dict]:
-    """Reject incomplete, tampered, or escaped RUNs before exporting."""
+def intact_run(project: Path, run_id: str) -> tuple[Path, dict]:
+    """Check a RUN's manifest and the checksums of its artefacts; do not re-execute it."""
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("Invalid RUN identifier")
     run_dir = project / "runs" / run_id
@@ -51,6 +51,12 @@ def verified_run(project: Path, run_id: str) -> tuple[Path, dict]:
             raise ValueError(f"Checksum mismatch for RUN artifact: {relative}")
     if sha256(run_dir / "inputs.snapshot.json") != manifest["input_snapshot_sha256"]:
         raise ValueError("RUN input snapshot mismatch")
+    return run_dir, manifest
+
+
+def verified_run(project: Path, run_id: str) -> tuple[Path, dict]:
+    """Reject incomplete, tampered, or escaped RUNs before exporting."""
+    run_dir, manifest = intact_run(project, run_id)
     from fairmorph_engine.core.pipeline_run import verify_pipeline_run
 
     verify_pipeline_run(project, run_dir, manifest)

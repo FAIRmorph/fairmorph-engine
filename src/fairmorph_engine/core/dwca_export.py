@@ -7,9 +7,16 @@ The archive is derived from three confirmed inputs only:
   of the confirmed rule set revision;
 - the approved dataset metadata (title, people, abstract, licence).
 
+``occurrenceStatus`` is not mapped but set from a confirmed meaning (spec 5.1 (5)):
+for an Occurrence table that maps ``individualCount`` and no ``occurrenceStatus``,
+the adapter finds the source field of each count through the RUN's column origins
+and sets ``absent`` for ``0`` and ``present`` above ``0`` where that field's
+confirmed meaning of zero is ``absence``. Values from fields with another or no
+such meaning get no status; the result states both counts.
+
 The EML ``methods`` section summarises how the data were processed: the RUN, the
 rule file, every confirmed field with its answer revision and counts, every step
-with its purpose, and the audit totals. The RUN step names the FAIRmorph Engine
+with its purpose, the terms set from confirmed meanings, and the audit totals. The RUN step names the FAIRmorph Engine
 and its version as ``software``. Confirmations are given with revision and time;
 the confirming person is not named, because the archive is meant for publication.
 The audit itself stays with the RUN.
@@ -124,7 +131,9 @@ def _limits(field: dict) -> str:
     return "; limits: " + ", ".join(parts) if parts else "; no limits"
 
 
-def methods_paragraphs(manifest: dict, config: dict, approval: dict, summary: dict) -> list:
+def methods_paragraphs(
+    manifest: dict, config: dict, approval: dict, summary: dict, derived=()
+) -> list:
     """Return the EML method steps as (title, paragraphs) in processing order."""
     sources = ", ".join(f"{pin['name']} (SHA-256 {pin['sha256']})" for pin in summary["sources"])
     steps = [
@@ -150,13 +159,20 @@ def methods_paragraphs(manifest: dict, config: dict, approval: dict, summary: di
         tokens = definition.get("missingValues", [""])
         missing = ", ".join('"' + token + '"' for token in tokens)
         zeros = f" ({count['zeros']} of them zero, kept as zero)" if "zeros" in count else ""
+        conversions = definition["fairmorph"].get("conversions", {})
+        converted = "".join(
+            f" Conversion: a cell holding {json.dumps(token)} is read as {item['value']} "
+            f"({item['meaning']})."
+            for token, item in conversions.items()
+        )
+        changed = f"{count['changed']} were changed by the conversion, " if conversions else ""
         confirmed.append(
             f"{field['key']}: answer revision {field['revision']}, confirmed "
             f"{field['confirmation']['confirmed_at']}. Type {definition['type']}"
-            f"{_limits(definition)}; missing values {missing}. Of {count['read']} cells, "
-            f"{count['valid']} were read as values{zeros}, {count['missing']} held a "
-            f"missing value and were kept as missing, {count['rejected']} could not be read "
-            f"as {definition['type']} and {count['findings']} were outside the limits."
+            f"{_limits(definition)}; missing values {missing}.{converted} Of {count['read']} "
+            f"cells, {count['valid']} were read as values{zeros}, {changed}{count['missing']} "
+            f"held a missing value and were kept as missing, {count['rejected']} could not be "
+            f"read as {definition['type']} and {count['findings']} were outside the limits."
         )
     if unconfirmed:
         confirmed.append(
@@ -177,6 +193,28 @@ def methods_paragraphs(manifest: dict, config: dict, approval: dict, summary: di
                 ],
             )
         )
+    for item in derived:
+        if item["absent"] + item["present"] == 0:
+            continue
+        others = (
+            f" Values from {', '.join(item['other_fields'])} have no occurrenceStatus, "
+            "because no confirmed meaning of zero supports one."
+            if item["other_fields"]
+            else ""
+        )
+        steps.append(
+            (
+                "Darwin Core terms from confirmed meanings",
+                [
+                    f"In the {item['row_type']} table, occurrenceStatus is set from "
+                    f"individualCount for values from {', '.join(item['fields'])}, whose "
+                    "confirmed meaning of zero is absence: a count was made and none were "
+                    f"found. {item['absent']} records are absent (count 0) and "
+                    f"{item['present']} present (count above 0); {item['not_set']} records "
+                    f"have no occurrenceStatus.{others}"
+                ],
+            )
+        )
     totals = summary["counts"]
     steps.append(
         (
@@ -194,7 +232,7 @@ def methods_paragraphs(manifest: dict, config: dict, approval: dict, summary: di
 
 
 def compile_eml(
-    metadata: dict, manifest: dict, config: dict, approval: dict, summary: dict
+    metadata: dict, manifest: dict, config: dict, approval: dict, summary: dict, derived=()
 ) -> bytes:
     """Compile EML 2.2.0 from approved dataset metadata and the RUN's processing summary."""
     if not metadata.get("creators") or not metadata.get("contacts"):
@@ -231,7 +269,7 @@ def compile_eml(
         _person(dataset, "contact", person)
     methods = etree.SubElement(dataset, "methods")
     for index, (title, paragraphs) in enumerate(
-        methods_paragraphs(manifest, config, approval, summary)
+        methods_paragraphs(manifest, config, approval, summary, derived)
     ):
         # The first step is the RUN; it names the Engine version that produced it.
         _method_step(methods, title, paragraphs, manifest["engine_version"] if index == 0 else None)
@@ -246,9 +284,50 @@ def _csv(frame: pl.DataFrame) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
-def _tables(run_dir: Path, dwca: dict) -> list[dict]:
+def _absence_fields(config: dict, approval: dict) -> set[str]:
+    """Keys of confirmed fields whose meaning of zero is absence."""
+    confirmed = {f["key"] for f in approval["fields"] if f["confirmation"] is not None}
+    return {
+        f"{field['resource']}/{field['name']}"
+        for field in config["fields"]
+        if f"{field['resource']}/{field['name']}" in confirmed
+        and field["fairmorph"].get("zero_meaning") == "absence"
+    }
+
+
+def _occurrence_status(frame: pl.DataFrame, column: str, origin, absence: set[str]):
+    """Return (status per row or None, report) from the source field of each count."""
+    if origin is None:
+        sources = [None] * frame.height
+    elif "source" in origin:
+        sources = [origin["source"]] * frame.height
+    else:
+        labels = frame.get_column(origin["source_by"]).cast(pl.String).to_list()
+        sources = [origin["sources"].get(label) for label in labels]
+    status, others = [], set()
+    for source, count in zip(sources, frame.get_column(column).to_list(), strict=True):
+        if source not in absence:
+            others.add(source or "a column of unknown origin")
+            status.append(None)
+        elif not isinstance(count, int | float) or isinstance(count, bool) or count < 0:
+            status.append(None)
+        else:
+            status.append("absent" if count == 0 else "present")
+    report = {
+        "term": "occurrenceStatus",
+        "from_term": "individualCount",
+        "fields": sorted({source for source in sources if source in absence}),
+        "other_fields": sorted(others),
+        "absent": status.count("absent"),
+        "present": status.count("present"),
+        "not_set": status.count(None),
+    }
+    return (status if report["absent"] + report["present"] else None), report
+
+
+def _tables(run_dir: Path, dwca: dict, origins: dict, absence: set[str]):
     """Select, rename and check the mapped output columns of the RUN."""
-    tables = []
+    tables, derived = [], []
     core_ids = None
     for index, mapping in enumerate([dwca["core"], *dwca.get("extensions", [])]):
         row_type, id_column = mapping["row_type"], mapping["id"]
@@ -272,7 +351,20 @@ def _tables(run_dir: Path, dwca: dict) -> list[dict]:
         if terms[0][1] != id_column:
             columns.insert(0, pl.col(id_column).alias("id"))
             fields.insert(0, None)
-        output = frame.sort(id_column, maintain_order=True).select(columns)
+        frame = frame.sort(id_column, maintain_order=True)
+        if (
+            row_type == "Occurrence"
+            and "individualCount" in mapping["terms"]
+            and "occurrenceStatus" not in mapping["terms"]
+        ):
+            count_column = mapping["terms"]["individualCount"]
+            origin = origins.get(mapping["table"], {}).get(count_column)
+            status, report = _occurrence_status(frame, count_column, origin, absence)
+            derived.append({"row_type": row_type, "column": count_column, **report})
+            if status is not None:
+                columns.append(pl.Series("occurrenceStatus", status, dtype=pl.String))
+                fields.append("occurrenceStatus")
+        output = frame.select(columns)
         tables.append(
             {
                 "row_type": row_type,
@@ -282,7 +374,7 @@ def _tables(run_dir: Path, dwca: dict) -> list[dict]:
                 "bytes": _csv(output),
             }
         )
-    return tables
+    return tables, derived
 
 
 def _meta_xml(tables: list[dict]) -> bytes:
@@ -368,8 +460,10 @@ def export_dwca(project: Path, run_id: str, emit) -> dict:
     ]
     summary = json.loads((run_dir / "audit" / "summary.json").read_text(encoding="utf-8"))
     metadata = approved_dataset_metadata(project)
-    eml = compile_eml(metadata["document"], manifest, config, approval, summary)
-    tables = _tables(run_dir, dwca)
+    tables, derived = _tables(
+        run_dir, dwca, summary.get("column_origins", {}), _absence_fields(config, approval)
+    )
+    eml = compile_eml(metadata["document"], manifest, config, approval, summary, derived)
     meta = _meta_xml(tables)
     emit("progress", stage="EXPORTING", percentage=60, message="Writing Darwin Core Archive")
     export_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:12]
@@ -412,6 +506,7 @@ def export_dwca(project: Path, run_id: str, emit) -> dict:
         "tables": [
             {"row_type": t["row_type"], "file": t["location"], "rows": t["rows"]} for t in tables
         ],
+        "derived_terms": derived,
         "eml_schema_validated": True,
         "meta_xml_schema_validated": True,
     }

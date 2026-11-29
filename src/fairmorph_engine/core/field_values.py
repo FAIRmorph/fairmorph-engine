@@ -3,13 +3,17 @@
 For each defined field of a CSV resource the original cell text is read as is:
 
 - a cell equal to one of the field's missing-value tokens is missing (no change);
+- a cell equal to a converted token (``fairmorph.conversions``) is read as the
+  value of the conversion, for example an empty cell as ``0``; this is a change
+  and the audit records each such cell with the field revision as its rule;
 - any other cell is converted to the field's Table Schema type; a cell that cannot
   be converted is *rejected*: the table holds it as missing and the audit records
   the original text;
 - converted values outside a constraint are kept and recorded as *findings*.
 
-The field counts state how many cells were read, missing, valid (and, for
-numbers, how many of them are zero), rejected and findings.
+The field counts state how many cells were read, missing, changed by a
+conversion, valid (and, for numbers, how many of them are zero in the source),
+rejected and findings.
 
 Columns without a field definition are read as Polars provides them.
 """
@@ -159,6 +163,7 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
     revision = field_revision(field)
     field_type = field["type"]
     missing_tokens = set(field.get("missingValues", [""]))
+    conversions = field["fairmorph"].get("conversions", {})
     constraints = field.get("constraints", {})
     values, entries = [], []
     counts = Counter()
@@ -188,16 +193,24 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
                 counts["findings"] += 1
                 entry("finding", row, text, text, "required value is missing")
             continue
-        value, ok = _convert(field_type, text)
-        if not ok:
-            counts["rejected"] += 1
-            values.append(None)
-            entry("rejected", row, text, None, f"not a valid {field_type}")
-            continue
+        if text in conversions:
+            value = conversions[text]["value"]
+            value = float(value) if field_type == "number" else value
+            counts["changed"] += 1
+            entry("changed", row, text, value, f"conversion of {json.dumps(text)}")
+            checked = str(value)
+        else:
+            value, ok = _convert(field_type, text)
+            if not ok:
+                counts["rejected"] += 1
+                values.append(None)
+                entry("rejected", row, text, None, f"not a valid {field_type}")
+                continue
+            counts["valid"] += 1
+            if field_type in ("integer", "number") and value == 0:
+                counts["zeros"] += 1
+            checked = text
         values.append(value)
-        counts["valid"] += 1
-        if field_type in ("integer", "number") and value == 0:
-            counts["zeros"] += 1
         problems = []
         if "minimum" in constraints and value < _bound(field_type, constraints["minimum"]):
             problems.append(f"below minimum {constraints['minimum']}")
@@ -210,7 +223,7 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
             ]
             if value not in allowed:
                 problems.append("not an allowed value")
-        if "pattern" in constraints and not re.fullmatch(constraints["pattern"], text):
+        if "pattern" in constraints and not re.fullmatch(constraints["pattern"], checked):
             problems.append(f"does not match pattern {constraints['pattern']}")
         for problem in problems:
             counts["findings"] += 1
@@ -227,6 +240,7 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
         "type": field_type,
         "read": counts["read"],
         "missing": counts["missing"],
+        "changed": counts["changed"],
         "valid": counts["valid"],
         **({"zeros": counts["zeros"]} if field_type in ("integer", "number") else {}),
         "rejected": counts["rejected"],

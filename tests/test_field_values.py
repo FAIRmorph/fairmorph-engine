@@ -147,3 +147,87 @@ def test_rule_file_has_no_entity_projection(key):
 def test_blank_line_is_malformed_with_several_columns(tmp_path):
     with pytest.raises(ValueError, match="Malformed CSV row at line 3"):
         _read(tmp_path, "a,b\n1,2\n\n3,4\n", _field("a", "integer"))
+
+
+def _counted(**fairmorph):
+    return {
+        "resource": "t",
+        "name": "v",
+        "type": "integer",
+        "description": "Test count",
+        "missingValues": ["NA"],
+        "constraints": {"maximum": 5},
+        "fairmorph": {"status": "defined", **fairmorph},
+    }
+
+
+def test_a_converted_token_is_a_recorded_change(tmp_path):
+    field = _counted(conversions={"": {"value": 0, "meaning": "none present"}})
+    frame, entries, summary = _read(tmp_path, "v\n3\n\nNA\n0\n", field)
+    assert frame["v"].to_list() == [3, 0, None, 0]
+    assert entries == [
+        {
+            "kind": "changed",
+            "rule": "field:t/v",
+            "rule_revision": entries[0]["rule_revision"],
+            "source_object": "0" * 64,
+            "source_row": 3,
+            "source_column": "v",
+            "before_json": '{"type":"string","value":""}',
+            "after_json": '{"type":"integer","value":0}',
+            "message": 'conversion of ""',
+        }
+    ]
+    counts = {k: summary[0][k] for k in ("read", "missing", "changed", "valid", "zeros")}
+    assert counts == {"read": 4, "missing": 1, "changed": 1, "valid": 2, "zeros": 1}
+
+
+def test_converted_values_are_checked_against_limits(tmp_path):
+    field = _counted(conversions={"": {"value": 9, "meaning": "test"}})
+    _, entries, summary = _read(tmp_path, "v\n\n", field)
+    assert _kinds(entries) == [
+        ("changed", 2, 'conversion of ""'),
+        ("finding", 2, "above maximum 5"),
+    ]
+    assert summary[0]["findings"] == 1
+
+
+def test_without_conversion_an_empty_cell_stays_missing(tmp_path):
+    field = _counted()
+    field["missingValues"] = [""]
+    frame, entries, summary = _read(tmp_path, "v\n\n0\n", field)
+    assert frame["v"].to_list() == [None, 0]
+    assert entries == []
+    assert (summary[0]["missing"], summary[0]["changed"]) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"missingValues": [""]}, "both missing and converted"),
+        ({"type": "string", "constraints": {}}, "supported for number fields"),
+        ({"conversion": {"value": 0.5, "meaning": "half"}}, "non-integer"),
+    ],
+)
+def test_conversions_are_validated(change, message):
+    field = _counted(conversions={"": change.pop("conversion", {"value": 0, "meaning": "x"})})
+    field.update(change)
+    rules = {
+        "schema_version": "fairmorph.rules/1",
+        "resources": {"t": {"resource_id": "r", "format": "csv"}},
+        "fields": [field],
+        "steps": [
+            {
+                "id": "s",
+                "operator": "table.select/1",
+                "inputs": ["t"],
+                "output": "o",
+                "parameters": {"columns": ["v"]},
+                "purpose": "Keep v.",
+                "uses": ["t/v"],
+            }
+        ],
+        "outputs": ["o"],
+    }
+    with pytest.raises(ValueError, match=message):
+        validate_rules(rules)

@@ -177,7 +177,7 @@ survey.fairmorph/
     package/dwca.zip           (Darwin Core Archive)
 ```
 
-The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
+The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, changed by a conversion, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
 
 A value outside a limit is kept unchanged and only reported. A cell that cannot be read as the field's type is held as missing in the result and listed with its original text.
 
@@ -216,7 +216,7 @@ The mapping belongs to the rule set revision, so the changed rule file needs a n
 fairmorph-engine export-dwca --project ./survey.fairmorph --run-id RUN_ID
 ```
 
-`exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, describes each step by its purpose and names the FAIRmorph Engine version as `software`. It does not name the person who confirmed a decision. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
+`exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, describes each step by its purpose and names the FAIRmorph Engine version as `software`. It does not name the person who confirmed a decision. Because both count fields have the confirmed meaning of zero `absence`, the export adds `occurrenceStatus`: `absent` where the count is `0`, `present` above. A count from a field with another meaning of zero gets no status, and the result of `export-dwca` says so in `derived_terms`. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
 
 ## 5. Which workflow should I use?
 
