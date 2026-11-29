@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from fairmorph_engine.core.sqlite_connection import connect
+from fairmorph_engine.core.sqlite_connection import connect, connect_read_only
 
 FULL = 2
 
@@ -25,8 +25,22 @@ def test_read_only_connection_sets_pragmas(tmp_path):
     path = tmp_path / "catalog.sqlite"
     with connect(path) as db:
         db.execute("CREATE TABLE t (x INTEGER)")
-    with connect(f"file:{path.resolve()}?mode=ro", uri=True) as db:
+    with connect_read_only(path) as db:
         assert _pragmas(db) == (1, FULL)
+
+
+def test_read_only_connection_refuses_writes(tmp_path):
+    path = tmp_path / "catalog.sqlite"
+    with connect(path) as db:
+        db.execute("CREATE TABLE t (x INTEGER)")
+    with pytest.raises(sqlite3.OperationalError), connect_read_only(path) as db:
+        db.execute("INSERT INTO t VALUES (1)")
+
+
+def test_read_only_connection_never_creates_a_catalogue(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        connect_read_only(tmp_path / "catalog.sqlite")
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_foreign_keys_are_enforced(tmp_path):

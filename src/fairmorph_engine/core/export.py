@@ -179,7 +179,7 @@ def export_data_package(project: Path, run_id: str, emit):
 
 def verify_project(project: Path) -> dict:
     """Audit project references and completed RUN/export files without changing anything."""
-    from fairmorph_engine.core.sqlite_connection import connect
+    from fairmorph_engine.core.sqlite_connection import connect_read_only
 
     project_file = project / "project.json"
     manifest = json.loads(project_file.read_text(encoding="utf-8"))
@@ -232,7 +232,7 @@ def verify_project(project: Path) -> dict:
     catalog = project / "catalog" / "catalog.sqlite"
     if not catalog.is_file():
         raise ValueError("Project catalog is missing")
-    with connect(f"file:{catalog.resolve()}?mode=ro", uri=True) as connection:
+    with connect_read_only(catalog) as connection:
         catalog_runs = {row[0] for row in connection.execute("SELECT run_id FROM runs")}
     if catalog_runs != set(runs):
         raise ValueError("Project RUN index differs from SQLite catalog")
