@@ -8,10 +8,11 @@
     "schema_version": {"const": "fairmorph.poc.export/1"},
     "export_id": {"type": "string", "minLength": 1},
     "source_run_id": {"type": "string", "minLength": 1},
-    "profile_id": {"const": "frictionless-data-package"},
+    "profile_id": {"enum": ["frictionless-data-package", "darwin-core-archive"]},
     "profile_version": {"const": "poc/1"},
     "created_at": {"type": "string", "format": "date-time"},
     "source_run_manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "dataset_metadata_revision_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "artifacts": {"type": "array", "minItems": 1, "items": {
       "type": "object", "required": ["path", "bytes", "sha256"],
       "properties": {

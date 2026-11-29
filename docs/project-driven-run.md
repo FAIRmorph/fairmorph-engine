@@ -52,7 +52,7 @@ Changing the answer again repeats steps 2 and 3. Each answer is a separate field
 
 ## 4. Dataset metadata
 
-The dataset title used for EML is revisioned separately with `stage-dataset-metadata`, `approve-dataset-metadata` and `show-dataset-metadata`. Staging and approval are intentionally separate; the Workbench cannot infer an approval from an edited field. A RUN pins the approved revision current at its start.
+The dataset metadata used for EML – title, creators, contacts, abstract, language and licence – is revisioned separately with `stage-dataset-metadata`, `approve-dataset-metadata` and `show-dataset-metadata`. Staging and approval are intentionally separate; the Workbench cannot infer an approval from an edited field. A RUN pins the approved revision current at its start; an export uses the revision approved at export time and records it in its export manifest.
 
 ## 5. Interpret and troubleshoot a RUN
 

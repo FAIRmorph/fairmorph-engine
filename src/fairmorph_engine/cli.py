@@ -275,11 +275,55 @@ def run_command(
         _fail(error)
 
 
+@app.command(name="show-run")
+def show_run_command(
+    project: Annotated[Path, typer.Option("--project")],
+    run_id: Annotated[str, typer.Option("--run-id", help="Completed RUN identifier")],
+    limit: Annotated[
+        int, typer.Option("--limit", help="Maximum number of individual audit entries")
+    ] = 1000,
+) -> None:
+    """Verify a RUN and show its confirmations, audit counts and audit entries."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.run_view import show_run
+
+    try:
+        emit_event("result", status="success", data=show_run(project, run_id, limit))
+    except (ValueError, RuntimeError, OSError, KeyError, ImportError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="export-dwca")
+def export_dwca_command(
+    project: Annotated[Path, typer.Option("--project")],
+    run_id: Annotated[str, typer.Option("--run-id", help="Verified immutable RUN identifier")],
+) -> None:
+    """Create a Darwin Core Archive with EML metadata from a verified RUN."""
+    from jsonschema.exceptions import ValidationError
+    from lxml.etree import DocumentInvalid
+
+    from fairmorph_engine.core.dwca_export import export_dwca
+
+    try:
+        export_dwca(project, run_id, emit_event)
+    except (
+        ValueError,
+        RuntimeError,
+        OSError,
+        KeyError,
+        ImportError,
+        ValidationError,
+        DocumentInvalid,
+    ) as error:
+        _fail(error)
+
+
 @app.command(name="show-dataset-metadata")
 def show_dataset_metadata_command(
     project: Annotated[Path, typer.Option("--project")],
 ) -> None:
-    """Read the current explicitly approved project-level dataset title."""
+    """Read the current approved dataset metadata (title and approval)."""
     from fairmorph_engine.core.project_metadata import show_dataset_metadata
 
     try:
@@ -343,7 +387,9 @@ def handshake() -> None:
                 "inspect-field",
                 "revise-field",
                 "run",
+                "show-run",
                 "export-package",
+                "export-dwca",
                 "verify-project",
                 "reconcile-runs",
                 "show-dataset-metadata",

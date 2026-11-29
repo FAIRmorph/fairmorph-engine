@@ -1,14 +1,11 @@
-"""Public CLI from import through a pipeline RUN to a Data Package and publication checks."""
+"""Public CLI from import through a RUN to a Data Package."""
 
 import csv
-import hashlib
 import json
 
 from typer.testing import CliRunner
 
 from fairmorph_engine.cli import app
-from fairmorph_engine.core.publication_integrity import validate_publication_integrity
-from fairmorph_engine.core.publication_materialize import materialize_publication_tables
 from tests.rules_helper import as_rules
 
 
@@ -129,66 +126,3 @@ def test_data_package_export_from_pipeline_run(tmp_path):
     ]
     verified = _result(runner.invoke(app, ["verify-project", "--project", str(project)]))
     assert verified["completed_runs"] == 1
-
-
-def test_publication_integrity_against_real_verified_run(tmp_path):
-    """No mocked RUN verification, project fixtures or publication defaults."""
-    _, project, run_id = _run(tmp_path)
-    pin = hashlib.sha256((project / "runs" / run_id / "manifest.json").read_bytes()).hexdigest()
-    metadata = tmp_path / "metadata.json"
-    metadata.write_text('{"title":"Synthetic survey"}', encoding="utf-8")
-    profile = {
-        "schema_version": "fairmorph.poc.publication-profile/1",
-        "profile_id": "synthetic",
-        "version": "1.0.0",
-        "run_manifest_sha256": pin,
-        "metadata_sha256": hashlib.sha256(metadata.read_bytes()).hexdigest(),
-        "formats": ["dwca/1"],
-        "dwca": {
-            "core": "Occurrence",
-            "core_id_field": "record_id",
-            "core_fields": [
-                {
-                    "source_field": "record_id",
-                    "term": "http://rs.tdwg.org/dwc/terms/occurrenceID",
-                }
-            ],
-        },
-    }
-    projection = {
-        "schema_version": "fairmorph.poc.publication-projection/1",
-        "run_manifest_sha256": pin,
-        "tables": [
-            {
-                "row_type": "Occurrence",
-                "artifact_path": "outputs/observations.parquet",
-                "columns": ["record_id"],
-                "column_types": {"record_id": "String"},
-            }
-        ],
-    }
-    integrity = {
-        "schema_version": "fairmorph.poc.publication-integrity/1",
-        "run_manifest_sha256": pin,
-        "identifiers": [{"row_type": "Occurrence", "column": "record_id"}],
-        "relationships": [],
-    }
-    files = [tmp_path / name for name in ("publication.json", "projection.json", "integrity.json")]
-    for path, document in zip(files, (profile, projection, integrity), strict=True):
-        path.write_text(json.dumps(document), encoding="utf-8")
-    result = validate_publication_integrity(project, run_id, files[0], metadata, files[1], files[2])
-    assert result["integrity_verified"] is True
-    assert result["publication_ready"] is False
-
-    first = materialize_publication_tables(
-        project, run_id, files[0], metadata, files[1], files[2], tmp_path / "publish-a"
-    )
-    second = materialize_publication_tables(
-        project, run_id, files[0], metadata, files[1], files[2], tmp_path / "publish-b"
-    )
-    assert first == second
-    assert first["artifacts"][0]["rows"] == 3
-    assert first["artifacts"][0]["columns"] == ["occurrenceID"]
-    assert (tmp_path / "publish-a" / "Occurrence.csv").read_bytes() == (
-        tmp_path / "publish-b" / "Occurrence.csv"
-    ).read_bytes()

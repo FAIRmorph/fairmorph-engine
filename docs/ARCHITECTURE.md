@@ -4,7 +4,7 @@
 
 ## 1. System boundary and trust model
 
-The headless Python Engine provides a Typer CLI (NDJSON result/progress events), project and source catalogue, declarative Polars processing, rule files with confirmed field definitions, materialized Parquet RUNs and discrete publication adapter prototypes. No persistent production Workbench IPC protocol, remotely accessible service or automatic scientific interpretation is claimed.
+The headless Python Engine provides a Typer CLI (NDJSON result/progress events), project and source catalogue, declarative Polars processing, rule files with confirmed field definitions, materialized Parquet RUNs and exports from verified RUNs (Data Package; Darwin Core Archive with EML). No persistent production Workbench IPC protocol, remotely accessible service or automatic scientific interpretation is claimed.
 
 ```text
 Unchanged CSV / Parquet input files
@@ -24,7 +24,7 @@ Unchanged CSV / Parquet input files
               |
       Verification/reconstruction
               |
-      Independent target-specific export prototypes
+      Exports from one verified RUN (Data Package, DwC-A + EML)
 ```
 
 There is one RUN path: a registered and confirmed rule file produces named tables, `audit/values.parquet` and `audit/summary.json`.
@@ -36,9 +36,9 @@ There is one RUN path: a registered and confirmed rule file produces named table
 | `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned rule file |
 | `core.rules`, `core.canonical`, `core.field_values` | Rule files, field, rule set and file revisions, append-only confirmations; typed reading of confirmed fields with rejections and limit findings |
 | `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN/2 and replay verification |
-| `core.project_metadata` | Dataset metadata for EML: staged revision, separate approval, RUN snapshot |
+| `core.project_metadata` | Dataset metadata for EML (title, people, abstract, licence): staged revision, separate approval, RUN snapshot |
 | `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
-| `core.publication_*`, `core.eml_compiler` | Independently controlled EML / Darwin Core adapter primitives; not complete generalized publication lifecycle |
+| `core.dwca_export`, `core.run_view` | Darwin Core Archive with EML from a verified RUN, its rule file mapping and the approved dataset metadata; readable RUN view with confirmations, counts and audit entries |
 | Workbench / website | Separate frontend and product surfaces; the CS-PHOC automated test does **not** exercise the Workbench |
 
 ## 3. Project and RUN filesystem
@@ -59,7 +59,7 @@ There is one RUN path: a registered and confirmed rule file produces named table
     audit/values.parquet                 # changed, rejected and out-of-limit values
     audit/summary.json                   # counts per field and step
     reports/quality.json
-  exports/<export_id>/                    # separate versioned adapter outputs
+  exports/<export_id>/                    # export manifest and package (Data Package or dwca.zip)
 ```
 
 ## 4. Scientific and schema invariants
@@ -78,9 +78,9 @@ RUN creation uses staging and publication, and `verify-project` replays the gene
 
 ## 6. Validated coverage and remaining work
 
-The current Engine implements project/import, rule files with confirmations, the RUN with its value audit, dataset metadata and the Data Package, EML and DwC-A adapters in a bounded technical proof of concept. The ordinary Engine CI exercises generic technical behavior with synthetic inputs. The independent [CS-PHOC validation repository](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) checks real research input against a **pinned** Engine version, including a generic RUN/2, but its DwC-A/TSV/GeoJSON test exporters are **dataset-specific code outside the Engine**.
+The current Engine implements project/import, rule files with confirmations, the RUN with its value audit, dataset metadata and the Data Package and Darwin Core Archive (with EML) exports in a bounded technical proof of concept. The ordinary Engine CI exercises generic technical behavior with synthetic inputs. The independent [CS-PHOC validation repository](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) checks real research input against a **pinned** Engine version, including a generic RUN/2, but its DwC-A/TSV/GeoJSON test exporters are **dataset-specific code outside the Engine**.
 
-Open implementation and assurance work includes the guided field dialog in the Workbench, a domain model with mappings derived from confirmed answers, generic publication projection and integration, additional independent datasets, spatial-specialist validation, backups/recovery, multiwriter safety, distribution, and a stable migration/security model. A fully reviewed and approved scientific publication has not been demonstrated by the CS-PHOC test.
+Open implementation and assurance work includes the guided field dialog in the Workbench, a domain model with mappings derived from confirmed answers, further export profiles, additional independent datasets, spatial-specialist validation, backups/recovery, multiwriter safety, distribution, and a stable migration/security model. A fully reviewed and approved scientific publication has not been demonstrated by the CS-PHOC test.
 
 Before a stable public release, experimental contracts and APIs can evolve together with tests and documentation. Immutable source objects and completed RUN records must not be silently rewritten.
 

@@ -1,34 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://www.fairmorph.org/contracts/poc/1/dataset-metadata.schema.json",
-  "title": "Versioned dataset title project configuration",
+  "$id": "https://www.fairmorph.org/contracts/dataset-metadata/1",
+  "title": "Dataset metadata revision: title, people, abstract and licence",
+  "description": "Descriptive metadata of the dataset, revisioned and approved separately from rule files. EML requires at least one creator and one contact.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schema_version",
-    "title",
-    "parent_revision_sha256"
-  ],
+  "required": ["schema_version", "title", "parent_revision_sha256"],
   "properties": {
-    "schema_version": {
-      "const": "fairmorph.dataset-metadata/1"
-    },
-    "title": {
-      "type": "string",
-      "minLength": 5,
-      "maxLength": 255,
-      "pattern": "\\S"
-    },
-    "parent_revision_sha256": {
-      "oneOf": [
-        {
-          "type": "null"
-        },
-        {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        }
+    "schema_version": {"const": "fairmorph.dataset-metadata/1"},
+    "title": {"type": "string", "minLength": 5, "maxLength": 255, "pattern": "\\S"},
+    "abstract": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "language": {"type": "string", "pattern": "^[a-z]{2,3}$"},
+    "license": {
+      "description": "Licence of the published dataset, one of the licences GBIF accepts.",
+      "enum": [
+        "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+        "https://creativecommons.org/licenses/by/4.0/legalcode",
+        "https://creativecommons.org/licenses/by-nc/4.0/legalcode"
       ]
+    },
+    "creators": {"type": "array", "items": {"$ref": "#/$defs/person"}},
+    "contacts": {"type": "array", "items": {"$ref": "#/$defs/person"}},
+    "parent_revision_sha256": {
+      "oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[0-9a-f]{64}$"}]
+    }
+  },
+  "$defs": {
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["surname"],
+      "properties": {
+        "given_name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "surname": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "organization": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "email": {"type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$"},
+        "orcid": {"type": "string", "pattern": "^\\d{4}-\\d{4}-\\d{4}-\\d{3}[0-9X]$"}
+      }
     }
   }
 }

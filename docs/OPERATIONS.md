@@ -23,7 +23,7 @@ The standard pytest suite is configured under `tests/`. The [repository's curren
 3. **Write and confirm a rule file:** register it, confirm it and select its revision. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
 4. **Execute:** `run`; it stops with `approval_required` while a needed decision is unconfirmed. Capture the new `run_id`.
 5. **Verify:** `verify-project --project PATH`. Check the returned result and the immutable `runs/<run-id>/manifest.json`.
-6. **Export if appropriate:** `export-package` creates a Data Package from the output tables of a verified RUN. Publication-specific adapters require their own complete, validated plans and metadata.
+6. **Export if appropriate:** `export-package` creates a Data Package from the output tables of a verified RUN; `export-dwca` creates a Darwin Core Archive with EML from a verified RUN whose rule file has a Darwin Core mapping, using the approved dataset metadata.
 
 Handled CLI operations emit a newline-delimited JSON `result` with `status: "success"` or `status: "error"`; errors return a nonzero exit code. Machine-generated IDs vary across projects, so use returned values rather than copying examples.
 

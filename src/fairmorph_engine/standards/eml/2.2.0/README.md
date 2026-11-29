@@ -9,6 +9,6 @@ including the XML namespace schema, for offline validation with lxml.
 The original EML schema files carry their upstream licensing and copyright
 notices. No project-specific profile or acceptance rule is included here.
 
-For SHA-256 provenance, use `sha256sum vendor/schemas/eml/2.2.0/*.xsd`.
+For SHA-256 provenance, use `sha256sum src/fairmorph_engine/standards/eml/2.2.0/*.xsd`.
 The export manifest records the exact SHA-256 of the entry-point `eml.xsd`.
 The official EML distribution and this pinned tag are the source of truth.

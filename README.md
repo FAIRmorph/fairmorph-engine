@@ -16,7 +16,7 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 | Transform | Demonstrated | Declarative steps (Polars) produce verified RUNs with Parquet results. |
 | Review | Demonstrated | Rule files with field definitions (type, limits, missing values) and steps; nothing runs before a person confirms them. Dataset metadata is approved separately. |
 | Audit | Demonstrated | Each RUN records every changed, rejected and out-of-limit value with file, row and column, plus its inputs, confirmations and checksums; integrity checks detect changes. |
-| Export | Partial | Data Package from a verified RUN; separate EML and Darwin Core Archive adapters. |
+| Export | Partial | From a verified RUN: a Data Package, and a Darwin Core Archive with EML metadata from the rule file's Darwin Core mapping. EML and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile. |
 | Frictionless validation, Excel and image metadata import | Planned | Part of the funded development phase. |
 
 ## Privacy and network

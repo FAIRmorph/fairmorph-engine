@@ -8,6 +8,9 @@ For each defined field of a CSV resource the original cell text is read as is:
   the original text;
 - converted values outside a constraint are kept and recorded as *findings*.
 
+The field counts state how many cells were read, missing, valid (and, for
+numbers, how many of them are zero), rejected and findings.
+
 Columns without a field definition are read as Polars provides them.
 """
 
@@ -193,6 +196,8 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
             continue
         values.append(value)
         counts["valid"] += 1
+        if field_type in ("integer", "number") and value == 0:
+            counts["zeros"] += 1
         problems = []
         if "minimum" in constraints and value < _bound(field_type, constraints["minimum"]):
             problems.append(f"below minimum {constraints['minimum']}")
@@ -223,6 +228,7 @@ def _check_field(field: dict, cells: list[str], object_sha: str):
         "read": counts["read"],
         "missing": counts["missing"],
         "valid": counts["valid"],
+        **({"zeros": counts["zeros"]} if field_type in ("integer", "number") else {}),
         "rejected": counts["rejected"],
         "findings": counts["findings"],
     }

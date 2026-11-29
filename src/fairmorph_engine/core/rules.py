@@ -10,7 +10,7 @@ Revisions:
 - the rule file revision is the SHA-256 of the canonical file;
 - a field revision is the SHA-256 of one canonical field definition;
 - the rule set revision is the SHA-256 of the file without fields, title and
-  parent, i.e. the resource bindings, steps and outputs.
+  parent, i.e. the resource bindings, steps, outputs and export mappings.
 
 A confirmation names a person, a time and either one field revision or one rule
 set revision. Confirmations therefore carry over to later rule files that contain
@@ -93,6 +93,23 @@ def validate_rules(config: dict) -> None:
     outputs = config["outputs"]
     if not set(outputs).issubset({step["output"] for step in config["steps"]}):
         raise ValueError("Published outputs must be produced by steps")
+    dwca = config.get("mappings", {}).get("dwca")
+    if dwca is not None:
+        tables = [dwca["core"], *dwca.get("extensions", [])]
+        row_types = [table["row_type"] for table in tables]
+        if len(row_types) != len(set(row_types)):
+            raise ValueError("Darwin Core mapping: each row type may appear once")
+        for table in tables:
+            if table["table"] not in outputs:
+                raise ValueError(
+                    f"Darwin Core mapping: {table['row_type']} refers to {table['table']}, "
+                    "which is not a published output"
+                )
+            columns = list(table["terms"].values())
+            if len(columns) != len(set(columns)):
+                raise ValueError(
+                    f"Darwin Core mapping: {table['row_type']} maps one column to several terms"
+                )
 
 
 def register_rules(project: Path, config: dict) -> dict:
