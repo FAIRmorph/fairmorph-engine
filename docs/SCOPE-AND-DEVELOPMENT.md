@@ -15,7 +15,7 @@ These principles govern implementation expectations, **not an automated certific
 | Area | Implemented in the current PoC | Not established |
 | --- | --- | --- |
 | Source import and project catalog | Local content-addressed source storage, resource identity, SQLite catalog and verified RUN/2 | Production backup, concurrent writers and power-loss durability |
-| Field semantics and mappings | Versioned SourceFieldDefinitions, explicit review events, reviewed mappings and current revision identity | Complete scientific validation and all Workbench interviews |
+| Field semantics and entity projections | Versioned SourceFieldDefinitions, explicit review events, confirmed entity projections and current revision identity | Complete scientific validation and all Workbench interviews |
 | Entity materialization | Selected SamplingEvent, Occurrence and MeasurementOrFact pipelines under explicit approved bindings | Execution of all possible ecological Entity types |
 | Audit | Declarative DAG/row-count evidence; sparse directly comparable changed values | Universal stored row-by-row lineage for every DAG operation |
 | Relations | Four scoped typed assertion predicates with append-only assert/replace/retract and historical RUN snapshots | Complete domain relation vocabulary and rich temporal/spatial review |

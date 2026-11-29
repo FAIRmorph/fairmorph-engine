@@ -1,23 +1,17 @@
-"""Fault injection at generic RUN publication and recovery boundaries."""
+"""Fault injection at RUN publication and recovery boundaries."""
 
 import json
 import sqlite3
 
 import pytest
 
-from fairmorph_engine.core import run_executor
+from fairmorph_engine.core import pipeline_run
 from fairmorph_engine.core.export import verify_project
-from fairmorph_engine.core.registry import (
-    approve_mapping,
-    define_field,
-    register_mapping,
-    review_field,
-)
 from fairmorph_engine.core.run_recovery import reconcile_runs
 
 
 def _prepare(tmp_path):
-    # Use the public project and import API, not a CS-PHOC fixture or test shim.
+    # Use the public project and import API, not a dataset fixture or test shim.
     from fairmorph_engine.core.project import import_resource, initialize_project
 
     project = tmp_path / "generic.fairmorph"
@@ -25,45 +19,27 @@ def _prepare(tmp_path):
     source = tmp_path / "observations.csv"
     source.write_bytes(b"station,juvenile,adult\na,0,2\nb,,3\n")
     resource = import_resource(project, source, "measurements")
-    bindings = []
-    for col in ("juvenile", "adult"):
-        revision = define_field(
-            project,
-            resource["resource_id"],
-            f"csv:{col}",
+    config = {
+        "schema_version": "fairmorph.pipeline/1",
+        "resources": {"survey": {"resource_id": resource["resource_id"], "format": "csv"}},
+        "steps": [
             {
-                "description": f"Number of counted individuals in {col} category",
-                "semantic_status": "defined",
-                "definition_source": "source_documentation",
-                "counting_unit": "individual",
-                "value_semantics": {"missing_values": [], "zero_meaning": "true_zero"},
-            },
-        )
-        review_field(project, revision["revision_id"], "scientific-reviewer", "approved")
-        bindings.append(
-            {
-                "source_field_id": revision["source_field_id"],
-                "definition_revision_id": revision["revision_id"],
-                "source_column": col,
-                "target_field": col,
+                "id": "long",
+                "operator": "table.unpivot/1",
+                "inputs": ["survey"],
+                "output": "observations",
+                "parameters": {
+                    "identifiers": ["station"],
+                    "columns": ["juvenile", "adult"],
+                    "variable": "stage",
+                    "value": "count",
+                },
             }
-        )
-    mapping = {
-        "mapping_id": "survey-counts",
-        "version": "1.0.0",
-        "operation": "wide-to-long-counts/1",
-        "source_resource_id": resource["resource_id"],
-        "identifier": "station",
-        "empty_cell_policy": "omit",
-        "zero_cell_policy": "preserve",
-        "bindings": bindings,
+        ],
+        "outputs": ["observations"],
     }
-    approved = register_mapping(project, mapping)
-    return project, resource, mapping, approved
-
-
-def _approve(project, approved):
-    approve_mapping(project, approved["sha256"], "scientific-reviewer")
+    sha = pipeline_run.register_pipeline(project, config)["pipeline_sha256"]
+    return project, sha
 
 
 def _catalog_ids(project):
@@ -77,10 +53,8 @@ def _index_ids(project):
 
 @pytest.mark.parametrize("boundary", ["publish_directory", "publish_index"])
 def test_io_fault_rolls_back_publication_and_preserves_pending(tmp_path, monkeypatch, boundary):
-    pytest.importorskip("polars")
-    project, _, _, draft = _prepare(tmp_path)
-    _approve(project, draft)
-    original = run_executor.os.replace
+    project, sha = _prepare(tmp_path)
+    original = pipeline_run.os.replace
 
     def interrupted(source, target):
         source_name = source.name
@@ -91,9 +65,9 @@ def test_io_fault_rolls_back_publication_and_preserves_pending(tmp_path, monkeyp
         return original(source, target)
 
     with monkeypatch.context() as patch:
-        patch.setattr(run_executor.os, "replace", interrupted)
+        patch.setattr(pipeline_run.os, "replace", interrupted)
         with pytest.raises(OSError, match="injected"):
-            run_executor.execute_mapping_run(project, draft["sha256"])
+            pipeline_run.execute_pipeline_run(project, sha)
 
     assert _index_ids(project) == []
     assert _catalog_ids(project) == set()
@@ -103,12 +77,25 @@ def test_io_fault_rolls_back_publication_and_preserves_pending(tmp_path, monkeyp
     assert verify_project(project)["completed_runs"] == 0
 
 
+def test_failed_output_write_is_not_published(tmp_path, monkeypatch):
+    """A failure while writing outputs keeps pending diagnostics and no completed RUN."""
+    project, sha = _prepare(tmp_path)
+
+    def failing_write(self, path, *args, **kwargs):
+        raise OSError("disk failure")
+
+    monkeypatch.setattr(pipeline_run.pl.DataFrame, "write_parquet", failing_write)
+    with pytest.raises(OSError, match="disk failure"):
+        pipeline_run.execute_pipeline_run(project, sha)
+    assert len(list((project / "runs").glob(".pending-*/FAILED"))) == 1
+    assert _index_ids(project) == []
+    assert _catalog_ids(project) == set()
+
+
 @pytest.mark.parametrize("boundary", ["directory_only", "index_only", "catalog_only"])
 def test_crash_boundary_reconciles_all_indexes(tmp_path, boundary):
-    pytest.importorskip("polars")
-    project, _, _, draft = _prepare(tmp_path)
-    _approve(project, draft)
-    run_id = run_executor.execute_mapping_run(project, draft["sha256"])["run_id"]
+    project, sha = _prepare(tmp_path)
+    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
 
     # Simulate process termination after publishing the immutable RUN directory,
     # but before one or both independent indexes became durable.
@@ -130,10 +117,8 @@ def test_crash_boundary_reconciles_all_indexes(tmp_path, boundary):
 
 
 def test_recovery_index_replace_failure_rolls_back_catalog(tmp_path, monkeypatch):
-    pytest.importorskip("polars")
-    project, _, _, draft = _prepare(tmp_path)
-    _approve(project, draft)
-    run_id = run_executor.execute_mapping_run(project, draft["sha256"])["run_id"]
+    project, sha = _prepare(tmp_path)
+    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
     with sqlite3.connect(project / "catalog" / "catalog.sqlite") as db:
         db.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
     index_path = project / "project.json"
@@ -162,12 +147,29 @@ def test_recovery_index_replace_failure_rolls_back_catalog(tmp_path, monkeypatch
 
 
 def test_recovery_rejects_missing_indexed_run_without_deleting_reference(tmp_path):
-    pytest.importorskip("polars")
-    project, _, _, draft = _prepare(tmp_path)
-    _approve(project, draft)
-    run_id = run_executor.execute_mapping_run(project, draft["sha256"])["run_id"]
+    project, sha = _prepare(tmp_path)
+    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
     (project / "runs" / run_id / "manifest.json").unlink()
     with pytest.raises((ValueError, FileNotFoundError)):
         reconcile_runs(project)
     assert _catalog_ids(project) == {run_id}
     assert _index_ids(project) == [run_id]
+
+
+def test_reconcile_fails_closed_on_corrupt_published_run(tmp_path):
+    project, sha = _prepare(tmp_path)
+    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
+    (project / "runs" / run_id / "outputs" / "observations.parquet").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="Checksum|modified RUN artifact"):
+        reconcile_runs(project)
+    assert _catalog_ids(project) == {run_id}
+
+
+def test_reconcile_preserves_failed_staging(tmp_path):
+    project, _ = _prepare(tmp_path)
+    pending = project / "runs" / ".pending-example"
+    pending.mkdir()
+    (pending / "FAILED").write_text("diagnostics", encoding="utf-8")
+    result = reconcile_runs(project)
+    assert result["pending"] == [".pending-example"]
+    assert (pending / "FAILED").read_text(encoding="utf-8") == "diagnostics"

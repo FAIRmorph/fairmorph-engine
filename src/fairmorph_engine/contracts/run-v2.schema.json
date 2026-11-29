@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.fairmorph.org/contracts/poc/2/run.schema.json",
-  "title": "FAIRmorph generic approved-mapping RUN (PoC v2)",
+  "title": "FAIRmorph RUN manifest (PoC v2)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -35,11 +35,7 @@
       "minLength": 1
     },
     "transformation_version": {
-      "enum": [
-        "wide-to-long-counts/1",
-        "wide-to-long-values/1",
-        "fairmorph.pipeline/1"
-      ]
+      "const": "fairmorph.pipeline/1"
     },
     "configuration_sha256": {
       "type": "string",

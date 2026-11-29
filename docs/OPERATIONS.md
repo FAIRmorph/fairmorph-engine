@@ -20,10 +20,10 @@ The standard pytest suite is configured under `tests/`. The [repository's curren
 
 1. **Create a project:** `init-project --project PATH`. Select a new path; existing source/project state should not be overwritten.
 2. **Import original files:** `import-resource --project PATH --source FILE --role ROLE`. Record the real `resource_id` and SHA-256; technical import does not imply semantic approval.
-3. **Declare and review a mapping or pipeline:** choose either the explicit reviewed CSV mapping path or the generic DAG path. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
-4. **Execute:** `run-mapping` or `run-pipeline`, using actual approved/current revision identities where required. Capture the new `run_id`.
+3. **Declare a pipeline:** register it and select its revision. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
+4. **Execute:** `run-pipeline`, using actual approved/current revision identities where required. Capture the new `run_id`.
 5. **Verify:** `verify-project --project PATH`. Check the returned result and the immutable `runs/<run-id>/manifest.json`.
-6. **Export if appropriate:** `export-package` creates a Data Package from the eligible verified reference RUN. Publication-specific adapters require their own complete, validated plans and metadata.
+6. **Export if appropriate:** `export-package` creates a Data Package from the output tables of a verified RUN. Publication-specific adapters require their own complete, validated plans and metadata.
 
 Handled CLI operations emit a newline-delimited JSON `result` with `status: "success"` or `status: "error"`; errors return a nonzero exit code. Machine-generated IDs vary across projects, so use returned values rather than copying examples.
 

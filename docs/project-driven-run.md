@@ -1,6 +1,6 @@
 # Project-driven pipelines
 
-This guide covers the Engine's **declarative DAG workflow**, which is distinct from the simpler reviewed CSV mapping workflow in the [user guide](USER-GUIDE.md). Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
+This guide covers the Engine's **declarative DAG workflow** with field semantics, entity profiles and relations; the [user guide](USER-GUIDE.md) shows the basic pipeline. Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
 
 ## 1. How a project-driven run works
 
@@ -93,8 +93,6 @@ For each completed generic RUN/2, the Engine records:
 - `runs/<run-id>/outputs/*.parquet`: named output tables from the pipeline.
 - `runs/<run-id>/audit/pipeline.json`: selected input/output cardinalities, operator rules and execution evidence.
 - `audit/value_changes.parquet` **only if directly comparable values were actually modified** by a supported derivation. It is not a mandatory per-cell history for unchanged data.
-
-The old reviewed CSV mapping path instead writes `outputs/observations.parquet` and a distinct `audit/lineage.parquet` reference-style audit. **Do not assume both workflows create identical artifacts.**
 
 ## 3. Add scientific Entity projections only with explicit decisions
 
