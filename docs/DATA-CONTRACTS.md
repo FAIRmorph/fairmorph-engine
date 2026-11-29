@@ -56,7 +56,7 @@ The internal `project.json` and `packages/<id>/virtual-descriptor.json` are **FA
 
 - One CSV per mapped table (`event.csv`, `occurrence.csv`); the identifier column comes first, rows are ordered by it. Core identifiers must be present and unique; every extension record must refer to a core record.
 - `meta.xml` declares the core, the extensions and their terms and refers to `eml.xml`; it is validated against the TDWG text metafile schema.
-- `eml.xml` (EML 2.2.0) carries the title, creators, contacts, abstract, language and licence from the dataset metadata and a `methods` section derived from the RUN: the RUN and rule file, every confirmed field with its answer revision (field revision) and counts, every step with its purpose and counts, and the audit totals. It names no person who confirmed a decision. It is validated against the EML 2.2.0 schema.
+- `eml.xml` (EML 2.2.0) carries the title, creators, contacts, abstract, language and licence from the dataset metadata and a `methods` section derived from the RUN: the RUN and rule file, every confirmed field with its answer revision (field revision) and counts, every step with its purpose and counts, and the audit totals; the RUN step names the FAIRmorph Engine with its version and licence as `software`. It names no person who confirmed a decision. It is validated against the EML 2.2.0 schema.
 
 The archive does not contain the audit. Darwin Core term names are not checked against the term list, and the archive is not checked against a GBIF profile. Both schemas ship with the Engine under `src/fairmorph_engine/standards/` as unchanged upstream copies.
 
