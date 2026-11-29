@@ -33,10 +33,8 @@ htmlcov/
 .pre-commit-cache/
 .mypy_cache/
 
-# PyInstaller and Windows bundle artefacts
+# PyInstaller artefacts
 *.manifest
-fairmorph-engine-*-windows-x64.zip
-python-*-embed-*.zip
 
 # Local data and test databases (DuckDB, GeoPackage WAL/SHM locks)
 *.duckdb
