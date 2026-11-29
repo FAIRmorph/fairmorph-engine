@@ -5,19 +5,18 @@ import subprocess
 import sys
 
 
-def test_poc_cli_emits_ndjson_result():
+def test_handshake_emits_one_ndjson_result():
     completed = subprocess.run(
-        [sys.executable, "-m", "fairmorph_engine.cli", "poc", "--records", "2"],
+        [sys.executable, "-m", "fairmorph_engine.cli", "handshake"],
         capture_output=True,
         text=True,
         check=True,
         timeout=30,
     )
     events = [json.loads(line) for line in completed.stdout.splitlines()]
-    assert any(event.get("event") == "progress" for event in events)
-    assert any(
-        event.get("event") == "result"
-        and event.get("status") == "success"
-        and event.get("data", {}).get("processed_records") == 2
-        for event in events
-    )
+    assert len(events) == 1
+    result = events[0]
+    assert result["event"] == "result" and result["status"] == "success"
+    assert result["data"]["protocol_version"] == "fairmorph.ndjson/1"
+    assert result["data"]["run_schema_version"] == "fairmorph.run/1"
+    assert "poc" not in result["data"]["commands"]

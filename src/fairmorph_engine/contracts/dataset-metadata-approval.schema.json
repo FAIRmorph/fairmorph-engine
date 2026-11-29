@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://www.fairmorph.org/contracts/poc/1/dataset-metadata-approval.schema.json",
-  "title": "Explicit project file approval of an immutable dataset title",
+  "$id": "https://www.fairmorph.org/contracts/dataset-metadata-approval/1",
+  "title": "Explicit approval of an immutable dataset metadata revision",
   "type": "object",
   "additionalProperties": false,
   "required": [

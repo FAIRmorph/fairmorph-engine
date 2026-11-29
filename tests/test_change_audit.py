@@ -7,10 +7,9 @@ import polars as pl
 import pytest
 
 from fairmorph_engine.core.export import verified_run
-from fairmorph_engine.core.pipeline_run import register_pipeline
 from fairmorph_engine.core.project import import_resource, initialize_project
 from fairmorph_engine.core.project_execution import execute_project_run, select_project_rules
-from fairmorph_engine.core.rules import ApprovalRequired, confirm
+from fairmorph_engine.core.rules import ApprovalRequired, confirm, register_rules
 from tests.rules_helper import as_rules
 
 
@@ -32,7 +31,7 @@ def _run(tmp_path, files, steps, output, fields=()):
     config = as_rules(
         {"resources": resources, "steps": steps, "outputs": [output], "fields": list(fields)}
     )
-    sha = register_pipeline(project, config)["rules_sha256"]
+    sha = register_rules(project, config)["rules_sha256"]
     confirm(project, sha, "test-curator")
     select_project_rules(project, sha)
     manifest = execute_project_run(project)
@@ -264,7 +263,7 @@ def test_unconfirmed_field_blocks_run_with_approval_required(tmp_path):
             "outputs": ["result"],
         }
     )
-    sha = register_pipeline(project, config)["rules_sha256"]
+    sha = register_rules(project, config)["rules_sha256"]
     select_project_rules(project, sha)
     with pytest.raises(ApprovalRequired, match="rule set, survey/count"):
         execute_project_run(project)
@@ -286,14 +285,14 @@ def test_field_confirmation_carries_over_to_a_new_rule_file(tmp_path):
             "outputs": ["result"],
         }
     )
-    first = register_pipeline(project, base)["rules_sha256"]
+    first = register_rules(project, base)["rules_sha256"]
     confirm(project, first, "curator")
     changed = {**base, "parent_sha256": first, "title": "Revised"}
-    second = register_pipeline(project, changed)["rules_sha256"]
+    second = register_rules(project, changed)["rules_sha256"]
     select_project_rules(project, second)
     assert execute_project_run(project)["configuration_sha256"] == second
     revised = {**changed, "fields": [{**_count_field("count"), "description": "Adults counted"}]}
-    third = register_pipeline(project, revised)["rules_sha256"]
+    third = register_rules(project, revised)["rules_sha256"]
     select_project_rules(project, third)
     # The changed field is not used by a step, so it does not block the RUN.
     run = project / "runs" / execute_project_run(project)["run_id"]
@@ -401,11 +400,11 @@ def test_unconfirmed_field_definitions_are_not_applied(tmp_path):
             "outputs": ["result"],
         }
     )
-    sha = register_pipeline(project, config)["rules_sha256"]
+    sha = register_rules(project, config)["rules_sha256"]
     confirm(project, sha, "curator", None)
     # Rule set confirmed as a whole confirms the field too; register a draft field instead.
     draft = {**config, "fields": [{**_count_field("count"), "description": "Draft only"}]}
-    draft_sha = register_pipeline(project, draft)["rules_sha256"]
+    draft_sha = register_rules(project, draft)["rules_sha256"]
     select_project_rules(project, draft_sha)
     run = project / "runs" / execute_project_run(project)["run_id"]
     assert pl.read_parquet(run / "outputs" / "result.parquet")["count"].to_list() == ["x"]

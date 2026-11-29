@@ -223,7 +223,7 @@ fairmorph-engine export-dwca --project ./survey.fairmorph --run-id RUN_ID
 | Goal | Entry point | What it demonstrates |
 | --- | --- | --- |
 | Import only | `init-project`, `import-resource` | Unchanged source identity and catalog |
-| Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN/2, value-level audit |
+| Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN, value-level audit |
 | Data Package | `export-package` | Output tables of one verified RUN as CSV with a Data Package descriptor |
 | Darwin Core Archive with EML | `mappings.dwca` in the rule file, approved dataset metadata, `export-dwca` | Archive and EML derived from one verified RUN; EML `methods` names the RUN and the answer revisions |
 

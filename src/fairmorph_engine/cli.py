@@ -1,6 +1,5 @@
-"""FairMorph Engine - CLI Entrypoint."""
+"""FAIRmorph Engine command-line interface."""
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -10,39 +9,23 @@ import typer
 
 from fairmorph_engine import __version__
 
-# 1. Das Subcommand aus dem commands-Paket importieren
-from fairmorph_engine.commands.poc import run_poc
-
 app = typer.Typer(
     name="fairmorph",
-    help="FairMorph Data Transformation and Curation Engine",
+    help="FAIRmorph Engine: rule files, confirmed decisions and verified RUNs",
     no_args_is_help=True,
 )
 
 
 def emit_event(event: str, **kwargs) -> None:
-    """Schreibt ein NDJSON-Event ungepuffert auf stdout."""
+    """Write one NDJSON event to stdout without buffering."""
     sys.stdout.write(json.dumps({"event": event, **kwargs}) + "\n")
     sys.stdout.flush()
 
 
-def compute_sha256(file_path: Path) -> str:
-    """Berechnet die SHA-256 Prüfsumme einer Datei."""
-    h = hashlib.sha256()
-    with open(file_path, "rb") as f:
-        while chunk := f.read(1024 * 1024):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 @app.callback()
 def main_callback() -> None:
-    """FairMorph Data Transformation and Curation Engine."""
+    """FAIRmorph Engine: rule files, confirmed decisions and verified RUNs."""
     pass
-
-
-# 2. Den importierten Befehl an der Typer-App registrieren
-app.command(name="poc", help="Führt den PoC-IPC-Benchmark aus")(run_poc)
 
 
 @app.command(name="export-package")
@@ -144,13 +127,13 @@ def register_rules_command(
     """Register a rule file content-addressed in the project; nothing is confirmed."""
     from jsonschema.exceptions import ValidationError
 
-    from fairmorph_engine.core.pipeline_run import register_pipeline
+    from fairmorph_engine.core.rules import register_rules
 
     try:
         if not definition.is_file() or definition.is_symlink():
             raise ValueError("Rule file must be a regular file")
         config = json.loads(definition.read_text(encoding="utf-8"))
-        emit_event("result", status="success", data=register_pipeline(project, config))
+        emit_event("result", status="success", data=register_rules(project, config))
     except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
         _fail(error)
 
@@ -179,11 +162,10 @@ def show_rules_command(
     """Show a rule file with the revision and confirmation of every field and the rule set."""
     from jsonschema.exceptions import ValidationError
 
-    from fairmorph_engine.core.pipeline_run import load_pipeline
-    from fairmorph_engine.core.rules import approval_status
+    from fairmorph_engine.core.rules import approval_status, load_rules
 
     try:
-        config = load_pipeline(project, rules_sha256)
+        config = load_rules(project, rules_sha256)
         emit_event(
             "result",
             status="success",
@@ -266,7 +248,7 @@ def run_command(
         Path, typer.Option("--project", help="Project with a selected, confirmed rule file")
     ] = Path("."),
 ) -> None:
-    """Execute the selected rule file and publish an immutable RUN/2 with its audit."""
+    """Execute the selected rule file and publish an immutable RUN with its audit."""
     from jsonschema.exceptions import ValidationError
 
     from fairmorph_engine.core.project_execution import execute_project_run
@@ -382,17 +364,16 @@ def approve_dataset_metadata_command(
 
 @app.command(name="handshake")
 def handshake() -> None:
-    """Advertise the supported PoC contract without changing any project data."""
+    """Advertise the supported contracts without changing any project data."""
     emit_event(
         "result",
         status="success",
         data={
-            "protocol_version": "fairmorph.poc.ndjson/1",
-            "project_schema_version": "fairmorph.poc.project/1",
-            "run_schema_version": "fairmorph.poc.run/2",
+            "protocol_version": "fairmorph.ndjson/1",
+            "project_schema_version": "fairmorph.project/1",
+            "run_schema_version": "fairmorph.run/1",
             "engine_version": __version__,
             "commands": [
-                "poc",
                 "init-project",
                 "import-resource",
                 "register-rules",

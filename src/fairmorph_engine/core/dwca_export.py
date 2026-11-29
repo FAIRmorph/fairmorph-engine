@@ -479,11 +479,11 @@ def export_dwca(project: Path, run_id: str, emit) -> dict:
             {"path": "package/dwca.zip", "bytes": archive.stat().st_size, "sha256": sha256(archive)}
         ]
         record = {
-            "schema_version": "fairmorph.poc.export/1",
+            "schema_version": "fairmorph.export/1",
             "export_id": export_id,
             "source_run_id": run_id,
             "profile_id": "darwin-core-archive",
-            "profile_version": "poc/1",
+            "profile_version": "1",
             "created_at": datetime.now(UTC).isoformat(),
             "source_run_manifest_sha256": sha256(run_dir / "manifest.json"),
             "dataset_metadata_revision_sha256": metadata["revision_sha256"],

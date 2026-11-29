@@ -11,10 +11,10 @@ def test_only_generic_run_entry_point_is_advertised():
     for command in ("register-rules", "select-rules", "confirm-rules", "show-rules"):
         assert command in response.stdout
     assert "csphoc" not in response.stdout.lower()
-    for removed in ("run-mapping", "stage-csv-mapping", "run-pipeline", "register-pipeline"):
+    for removed in ("run-mapping", "stage-csv-mapping", "run-pipeline", "register-pipeline", "poc"):
         assert removed not in response.stdout
 
 
 def test_removed_commands_cannot_execute():
-    for command in ("csphoc", "run-mapping", "run-pipeline"):
+    for command in ("csphoc", "run-mapping", "run-pipeline", "poc"):
         assert CliRunner().invoke(app, [command]).exit_code != 0

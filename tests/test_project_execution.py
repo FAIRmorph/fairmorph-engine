@@ -11,9 +11,9 @@ from fairmorph_engine.core.project_execution import execute_project_run, select_
 from tests.rules_helper import register_confirmed
 
 
-def _pipeline(resource_id):
+def _rules(resource_id):
     return {
-        "schema_version": "fairmorph.pipeline/1",
+        "schema_version": "fairmorph.rules/1",
         "resources": {"survey": {"resource_id": resource_id, "format": "csv"}},
         "steps": [
             {
@@ -32,7 +32,7 @@ def test_unselected_project_refuses_to_run(tmp_path, monkeypatch):
     project = tmp_path / "survey.fairmorph"
     initialize_project(project)
     monkeypatch.setattr(
-        "fairmorph_engine.core.pipeline_run.execute_pipeline_run",
+        "fairmorph_engine.core.run.execute_run",
         lambda *_args, **_kwargs: pytest.fail("Unselected project must not execute"),
     )
     with pytest.raises(ValueError, match="no selected rule file"):
@@ -51,19 +51,19 @@ def test_selection_is_validated_and_atomic(tmp_path):
         select_project_rules(project, "../unsafe")
     with pytest.raises(ValueError, match="missing"):
         select_project_rules(project, "a" * 64)
-    unresolved = register_confirmed(project, _pipeline("not-imported"))
+    unresolved = register_confirmed(project, _rules("not-imported"))
     with pytest.raises(ValueError, match="Resource not imported"):
         select_project_rules(project, unresolved)
     assert (project / "project.json").read_bytes() == original
 
 
-def test_selected_pipeline_runs_without_runtime_config(tmp_path):
+def test_selected_rules_run_without_runtime_config(tmp_path):
     project = tmp_path / "survey.fairmorph"
     initialize_project(project)
     source = tmp_path / "survey.csv"
     source.write_text("event,count\ne1,0\n", encoding="utf-8")
     resource = import_resource(project, source, "survey")
-    sha = register_confirmed(project, _pipeline(resource["resource_id"]))
+    sha = register_confirmed(project, _rules(resource["resource_id"]))
     selected = select_project_rules(project, sha)
     assert selected["active_rules_sha256"] == sha
     assert json.loads((project / "project.json").read_text())["active_rules_sha256"] == sha

@@ -1,4 +1,4 @@
-"""Materialize an independently versioned PoC data package from an immutable RUN."""
+"""Materialize a Data Package from an immutable, verified RUN."""
 
 import json
 import os
@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from fairmorph_engine.core.project import digest as sha256
 from fairmorph_engine.core.project import write_json
 
-EXPORT_VERSION = "fairmorph.poc.export/1"
+EXPORT_VERSION = "fairmorph.export/1"
 
 
 def validate_contract(name: str, document: dict) -> None:
@@ -33,9 +33,9 @@ def intact_run(project: Path, run_id: str) -> tuple[Path, dict]:
     if not run_dir.is_dir() or run_dir.is_symlink():
         raise ValueError("Completed RUN not found")
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != "fairmorph.poc.run/2":
+    if manifest.get("schema_version") != "fairmorph.run/1":
         raise ValueError("Unsupported RUN manifest version")
-    validate_contract("run-v2", manifest)
+    validate_contract("run", manifest)
     if manifest["run_id"] != run_id:
         raise ValueError("RUN manifest mismatch")
     for item in manifest["artifacts"]:
@@ -57,9 +57,9 @@ def intact_run(project: Path, run_id: str) -> tuple[Path, dict]:
 def verified_run(project: Path, run_id: str) -> tuple[Path, dict]:
     """Reject incomplete, tampered, or escaped RUNs before exporting."""
     run_dir, manifest = intact_run(project, run_id)
-    from fairmorph_engine.core.pipeline_run import verify_pipeline_run
+    from fairmorph_engine.core.run import verify_run
 
-    verify_pipeline_run(project, run_dir, manifest)
+    verify_run(project, run_dir, manifest)
     return run_dir, manifest
 
 
@@ -151,7 +151,7 @@ def export_data_package(project: Path, run_id: str, emit):
             "export_id": export_id,
             "source_run_id": run_id,
             "profile_id": "frictionless-data-package",
-            "profile_version": "poc/1",
+            "profile_version": "1",
             "created_at": datetime.now(UTC).isoformat(),
             "source_run_manifest_sha256": sha256(run_dir / "manifest.json"),
             "artifacts": artifacts,

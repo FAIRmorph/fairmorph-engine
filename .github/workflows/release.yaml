@@ -59,22 +59,22 @@ jobs:
           $embedZip = "python-$ver-embed-amd64.zip"
           Invoke-WebRequest -Uri "https://www.python.org/ftp/python/$ver/$embedZip" -OutFile $embedZip
 
-          # 1. Zielverzeichnis bin/ aufsetzen & Runtime entpacken
+          # 1. Create bin/ and unpack the runtime
           New-Item -ItemType Directory -Path dist/bundle/bin -Force | Out-Null
           Expand-Archive -Path $embedZip -DestinationPath dist/bundle/bin -Force
 
-          # 2. python311._pth modifizieren: 'import site' aktivieren und Pfade ergänzen
+          # 2. Edit python311._pth: enable 'import site' and add paths
           $pth = Get-Item dist/bundle/bin/python311._pth
           $pthContent = Get-Content $pth
           $pthContent = $pthContent -replace '#import site', 'import site'
           $pthContent += "`n.`n./site-packages`n"
           Set-Content -Path $pth -Value $pthContent
 
-          # 3. Wheel und alle Abhängigkeiten isoliert in site-packages installieren
+          # 3. Install the wheel and all dependencies into site-packages
           $wheel = (Get-Item dist/*.whl).FullName
           python -m pip install --no-warn-script-location --target dist/bundle/bin/site-packages $wheel
 
-          # 4. CLI-Batch-Launcher im Bundle-Root erzeugen
+          # 4. Write the CLI batch launcher in the bundle root
           $launcher = "@echo off`r`n`"%~dp0bin\python.exe`" -m fairmorph_engine.cli %*"
           Set-Content -Path dist/bundle/fairmorph-engine.bat -Value $launcher
 

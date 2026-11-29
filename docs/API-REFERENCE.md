@@ -16,7 +16,7 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `inspect-field` | `--project PATH --rules-sha256 HASH --field RESOURCE/NAME` | Report a source column's cells, empty cells, cells holding zero and sample values; no suggested answer, nothing changes |
 | `revise-field` | `--project PATH --rules-sha256 HASH --definition FILE` | Add or replace one field definition (JSON file) in a new rule file revision with `parent_sha256`; nothing is confirmed |
 | `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
-| `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
+| `run` | `--project PATH` | Run the selected rule file and publish a RUN; stops with `code: approval_required` while a needed decision is unconfirmed |
 | `show-run` | `--project PATH --run-id ID [--limit N]` | Verify a RUN and show its confirmations, counts per field and step, up to `N` (default 1000) audit entries with source file, row and column, and its exports |
 | `list-runs` | `--project PATH` | List all RUNs in the order they were made, each with rule file, rule set revision, the revision and counts of every field (answer revisions) and audit counts; checks artefact checksums, does not re-execute |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
@@ -27,7 +27,6 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `approve-dataset-metadata` | `--project PATH` | Approve the staged revision named in the project's approval file |
 | `show-dataset-metadata` | `--project PATH` | Show the current approved dataset metadata |
 | `handshake` | none | CLI/protocol capabilities |
-| `poc` | `fairmorph-engine poc --help` | Separate legacy PoC command, not the generic RUN/2 workflow |
 
 ## 2. Project and import — `core.project`
 
@@ -46,7 +45,7 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 
 ## 4. RUNs, exports and recovery
 
-- `core.export.verified_run(project: Path, run_id: str) -> tuple[Path, dict]`: validate manifest, artifact bytes and paths, then replay the pinned pipeline (`verify_pipeline_run`).
+- `core.export.verified_run(project: Path, run_id: str) -> tuple[Path, dict]`: validate manifest, artifact bytes and paths, then replay the pinned rule file (`core.run.verify_run`).
 - `core.export.export_data_package(project: Path, run_id: str, emit)`: write the output tables of a verified RUN as CSV resources with a Data Package 2.0 descriptor and an export manifest.
 - `core.dwca_export.export_dwca(project: Path, run_id: str, emit) -> dict`: write `exports/<export-id>/package/dwca.zip` from a verified RUN (see section 8).
 - `core.run_view.show_run(project: Path, run_id: str, limit: int = 1000) -> dict`: verify a RUN and return its manifest facts, confirmations, sources with original file names, field and step counts (with field definitions), audit entries with decoded `before`/`after` values, `entries_total` and the exports made from it.
@@ -55,24 +54,24 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 
 ## 5. Rule files and confirmations
 
-- `core.rules.register_rules(project, config) -> dict`: validate and store a rule file content-addressed; returns `rules_sha256`. `core.pipeline_run.register_pipeline` is the same entry point used by the CLI.
+- `core.rules.register_rules(project, config) -> dict`: validate and store a rule file content-addressed; returns `rules_sha256`; used by `register-rules`.
 - `core.rules.load_rules(project, sha) -> dict`: load a stored rule file and verify its checksum.
 - `core.rules.confirm(project, sha, confirmed_by, field_keys=None) -> dict`: confirm the rule set and all defined fields, or only the given fields.
 - `core.rules.approval_status(project, sha) -> dict`: revisions and confirmations of the rule set and every field.
 - `core.field_commands.inspect_field(project, sha, key) -> dict`: facts about the source column of field `key` (`<resource>/<column>`): `cells`, `empty`, `zero`, `distinct_values`, the ten most frequent `samples`, and the field's current definition, revision and confirmation if it has one. No suggested answer.
 - `core.field_commands.revise_field(project, parent_sha, definition) -> dict`: write a new rule file with one added or replaced field definition and `parent_sha256 = parent_sha`; returns `rules_sha256`, `parent_sha256`, the field's new revision and the rule set status. An unchanged definition is refused. The rule set revision and the other field revisions stay the same, so their confirmations carry over.
 - `core.project_execution.select_project_rules(project, rules_sha256)`: pin one registered rule file in `project.json`.
-- `core.pipeline_run.execute_pipeline_run(project, sha, emit=...)`: produce a RUN/2 with outputs, value audit, snapshots and checksums.
+- `core.run.execute_run(project, sha, emit=...)`: produce a RUN with outputs, value audit, snapshots and checksums.
 
 The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See [project-driven RUNs](project-driven-run.md).
 
 ## 6. Field definitions and value audit
 
 - `core.field_values.read_source(name, path, fmt, fields, object_sha)`: read one CSV source with its confirmed fields: missing-value tokens become missing, other cells are converted to the field type (or rejected), limits produce findings; adds the `__fm_row__<resource>` source-row column.
-- `core.pipeline.execute_pipeline(config, resources, on_step=...)`: run the allowlisted operators; source-row columns are carried through every operator.
+- `core.steps.execute_steps(config, resources, on_step=...)`: run the allowlisted operators; source-row columns are carried through every operator.
 - `core.change_audit.ChangeAudit`: track the source column of every table column (including after joins and wide-to-long steps), record each value a `table.derive/1` step changes with its source location, and count rows per step.
-- `core.pipeline_run.execute_pipeline_run`: check confirmations, apply fields and steps, write outputs, `audit/values.parquet` and `audit/summary.json`.
-- `core.pipeline_run.verify_pipeline_run`: replay the pinned rule file and reject modified outputs, audit entries, summaries or confirmation records, including after a forged audit file hash.
+- `core.run.execute_run`: check confirmations, apply fields and steps, write outputs, `audit/values.parquet` and `audit/summary.json`.
+- `core.run.verify_run`: replay the pinned rule file and reject modified outputs, audit entries, summaries or confirmation records, including after a forged audit file hash.
 
 A value derived from several columns (for example a concatenated identifier) has no single source value; the summary counts such fields under `derived_fields` with `baseline: null`.
 

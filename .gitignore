@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# C-Extensions
+# C extensions
 *.so
 
 # Distribution / Packaging
@@ -13,14 +13,14 @@ build/
 *.egg
 .eggs/
 
-# Virtuelle Umgebungen & Paketmanager
+# Virtual environments and package managers
 .venv/
 venv/
 env/
 ENV/
 *.whl
 
-# Test- & Coverage-Artefakte (Pytest, Coverage, Hypothesis)
+# Test and coverage artefacts (pytest, coverage, Hypothesis)
 .pytest_cache/
 .hypothesis/
 .coverage
@@ -28,17 +28,17 @@ ENV/
 coverage.xml
 htmlcov/
 
-# Linter & Tool-Caches (Ruff, Pre-commit, MyPy)
+# Linter and tool caches (Ruff, pre-commit, mypy)
 .ruff_cache/
 .pre-commit-cache/
 .mypy_cache/
 
-# PyInstaller & Windows-Bundle Artefakte
+# PyInstaller and Windows bundle artefacts
 *.manifest
 fairmorph-engine-*-windows-x64.zip
 python-*-embed-*.zip
 
-# Lokale Daten- & Testdatenbanken (DuckDB, GeoPackage WAL/SHM Locks)
+# Local data and test databases (DuckDB, GeoPackage WAL/SHM locks)
 *.duckdb
 *.duckdb.wal
 *.gpkg-wal
@@ -46,18 +46,18 @@ python-*-embed-*.zip
 *.sqlite-wal
 *.sqlite-shm
 
-# Temporäre Spuren von Terminals / Editoren
+# Temporary files of terminals and editors
 *.log
 *~
 *.swp
 *.swo
 
-# Betriebssystem-Dateien
+# Operating system files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# IDEs & Editoren
+# IDEs and editors
 .idea/
 .vscode/*
 !.vscode/settings.json

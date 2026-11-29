@@ -75,16 +75,16 @@ def initialize_project(project: Path, name: str = "FAIRmorph project") -> dict:
             resource_id TEXT NOT NULL REFERENCES source_resources(resource_id),
             role TEXT NOT NULL, PRIMARY KEY (package_id, role));
         """)
-        db.execute("INSERT OR IGNORE INTO project_meta VALUES ('schema_version', 'poc/1')")
+        db.execute("INSERT OR IGNORE INTO project_meta VALUES ('schema_version', '1')")
     target = project / "project.json"
     if not target.exists():
         write_json(
             target,
             {
-                "schema_version": "fairmorph.poc.project/1",
+                "schema_version": "fairmorph.project/1",
                 "project_id": str(uuid.uuid4()),
                 "name": name,
-                "catalog_schema_version": "poc/1",
+                "catalog_schema_version": "1",
                 "package_ids": [],
                 "run_ids": [],
                 "input_objects": [],
@@ -119,7 +119,7 @@ def import_resource(project: Path, source: Path, role: str) -> dict:
             staging.unlink(missing_ok=True)
     import_id = f"{role}-{checksum}"
     manifest = {
-        "schema_version": "fairmorph.poc.import/1",
+        "schema_version": "fairmorph.import/1",
         "import_id": import_id,
         "role": role,
         "original_name": source.name,
@@ -160,7 +160,7 @@ def register_package(project: Path, package_id: str, resources: dict[str, dict])
             {"name": role, "sha256": resource["sha256"], "object_path": resource["object_path"]}
         )
     descriptor = {
-        "schema_version": "fairmorph.poc.virtual-package/1",
+        "schema_version": "fairmorph.virtual-package/1",
         "package_id": package_id,
         "virtual": True,
         "resources": entries,
