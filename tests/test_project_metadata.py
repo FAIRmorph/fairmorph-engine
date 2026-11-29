@@ -8,7 +8,7 @@ from jsonschema.exceptions import ValidationError
 from fairmorph_engine.core.project import initialize_project
 from fairmorph_engine.core.project_metadata import (
     approve_dataset_metadata,
-    dataset_metadata_snapshot,
+    dataset_metadata_revision,
     show_dataset_metadata,
     stage_dataset_metadata,
 )
@@ -49,18 +49,18 @@ def test_draft_stage_approve_and_historical_revision(tmp_path):
     project = tmp_path / "project"
     initialize_project(project)
     assert show_dataset_metadata(project)["status"] == "unconfigured"
-    assert dataset_metadata_snapshot(project) is None
+    assert dataset_metadata_revision(project) is None
 
     draft(project, "User-defined scientific dataset title")
     staged = stage_dataset_metadata(project)
     sha1 = staged["revision_sha256"]
     assert staged["status"] == "staged"
     assert show_dataset_metadata(project)["status"] == "unconfigured"
-    assert dataset_metadata_snapshot(project) is None
+    assert dataset_metadata_revision(project) is None
 
     approval(project, sha1)
     assert approve_dataset_metadata(project)["status"] == "approved"
-    old = dataset_metadata_snapshot(project)
+    old = dataset_metadata_revision(project)
     assert old["revision_sha256"] == sha1
     assert old["title"] == "User-defined scientific dataset title"
     assert old["confirmed_by"] == "researcher"
@@ -72,8 +72,8 @@ def test_draft_stage_approve_and_historical_revision(tmp_path):
     approval(project, sha2)
     approve_dataset_metadata(project)
     assert show_dataset_metadata(project)["revision_sha256"] == sha2
-    assert dataset_metadata_snapshot(project, sha1) == old
-    assert dataset_metadata_snapshot(project)["title"] == "Revised scientific dataset title"
+    assert dataset_metadata_revision(project, sha1) == old
+    assert dataset_metadata_revision(project)["title"] == "Revised scientific dataset title"
     assert (project / "configurations/dataset-metadata" / f"{sha1}.json").exists()
 
 
@@ -139,7 +139,7 @@ def test_sqlite_revisions_and_approval_are_append_only(tmp_path):
             db.execute("UPDATE dataset_metadata_approvals SET confirmed_by='other'")
 
 
-def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
+def test_run_does_not_depend_on_the_dataset_description(tmp_path):
     from fairmorph_engine.core.export import verify_project
     from fairmorph_engine.core.project import import_resource
     from fairmorph_engine.core.project_execution import (
@@ -176,7 +176,7 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
     first_snapshot = json.loads(
         (project / "runs" / first["run_id"] / "inputs.snapshot.json").read_text()
     )
-    assert "dataset_metadata_snapshot" not in first_snapshot
+    assert set(first_snapshot) == {"schema_version", "configuration_sha256", "sources", "approval"}
 
     draft(project, "Title of approved survey dataset")
     rev1 = stage_dataset_metadata(project)["revision_sha256"]
@@ -186,10 +186,7 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
     second_snapshot = json.loads(
         (project / "runs" / second["run_id"] / "inputs.snapshot.json").read_text()
     )
-    assert (
-        second_snapshot["dataset_metadata_snapshot"]["title"] == "Title of approved survey dataset"
-    )
-    assert second_snapshot["dataset_metadata_snapshot"]["revision_sha256"] == rev1
+    assert second_snapshot == first_snapshot
 
     draft(project, "Later revised title of survey dataset", rev1)
     rev2 = stage_dataset_metadata(project)["revision_sha256"]
@@ -204,8 +201,9 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
 
     revision_file = project / "configurations" / "dataset-metadata" / f"{rev1}.json"
     revision_file.write_text("{}", encoding="utf-8")
+    assert verify_project(project)["completed_runs"] == 2
     with pytest.raises(ValueError, match="changed or missing"):
-        verify_project(project)
+        dataset_metadata_revision(project, rev1)
 
 
 def test_project_only_cli_reads_draft_and_approval_files(tmp_path):

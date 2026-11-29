@@ -59,7 +59,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "pattern": "^(outputs|audit|reports)/|^(inputs|configuration)\\.snapshot\\.json$"
+            "pattern": "^(outputs|audit)/|^(inputs|configuration)\\.snapshot\\.json$"
           },
           "bytes": {
             "type": "integer",

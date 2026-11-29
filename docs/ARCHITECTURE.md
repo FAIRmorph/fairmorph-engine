@@ -13,7 +13,6 @@ Unchanged CSV / Parquet input files
               |
        Rule file (field definitions + steps), content-addressed
               |  append-only confirmations of field and rule set revisions (SQLite)
-              |  approved dataset metadata revision
               |
        Confirmed field definitions, then the allowlisted Polars steps
               |
@@ -25,6 +24,7 @@ Unchanged CSV / Parquet input files
       Verification/reconstruction
               |
       Exports from one verified RUN (Data Package, DwC-A + EML)
+              |  approved dataset metadata revision (pinned by the export)
 ```
 
 There is one RUN path: a registered and confirmed rule file produces named tables, `audit/values.parquet` and `audit/summary.json`.
@@ -49,16 +49,15 @@ There is one RUN path: a registered and confirmed rule file produces named table
   catalog/catalog.sqlite                 # sources, rule file index, confirmations, dataset metadata
   objects/sha256/ab/<sha256>              # immutable original object
   imports/<import_id>/manifest.json
-  packages/<package_id>/virtual-descriptor.json
   configurations/rules/<sha256>.json
+  configurations/dataset-metadata/<sha256>.json
   runs/<run_id>/
     manifest.json
-    inputs.snapshot.json                 # source pins, confirmations, dataset metadata
+    inputs.snapshot.json                 # source pins, confirmations
     configuration.snapshot.json
     outputs/<named>.parquet              # published output tables
     audit/values.parquet                 # changed, rejected and out-of-limit values
-    audit/summary.json                   # counts per field and step
-    reports/quality.json
+    audit/summary.json                   # machine-readable result: counts per field and step, column origins
   exports/<export_id>/                    # export manifest and package (Data Package or dwca.zip)
 ```
 
@@ -74,7 +73,7 @@ There is one RUN path: a registered and confirmed rule file produces named table
 
 A RUN applies the confirmed field definitions to the original cells (type, missing values, limits) and then the declarative steps; it hashes the inputs, configuration and output artifacts. `audit/values.parquet` records every changed value, every value that could not be converted to its field type and every value outside a confirmed limit, each with source object, source row and source column. Each table carries the source row of every record (`__fm_row__<resource>` columns, removed from outputs), so a value changed after a join or wide-to-long step is still located in the original file. Values passed through unchanged get no entry. A value derived from several columns has no single source value and is counted, not listed. A conversion in a confirmed field definition (an empty cell read as `0`) is a change and is listed like any other. `audit/summary.json` counts per field and per step and names the source column of every output column, which the Darwin Core export uses to set `occurrenceStatus` from the confirmed meaning of zero.
 
-RUN creation uses staging and publication, and `verify-project` replays the generic DAG and validates its output, value audit, confirmations, dataset metadata snapshot and manifests. SQLite and `project.json` do not share a single atomic commit; `reconcile-runs` is an explicit index recovery mechanism, **not** a substitute for tested full-power-loss recovery or backup/restore. SHA-256 detects modified bytes; it is not an authenticated signature or publication approval.
+RUN creation uses staging and publication, and `verify-project` replays the generic DAG and validates its output, value audit, confirmations and manifests, and checks the dataset metadata revision each export pins. SQLite and `project.json` do not share a single atomic commit; `reconcile-runs` is an explicit index recovery mechanism, **not** a substitute for tested full-power-loss recovery or backup/restore. SHA-256 detects modified bytes; it is not an authenticated signature or publication approval.
 
 ## 6. Validated coverage and remaining work
 

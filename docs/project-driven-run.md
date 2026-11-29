@@ -33,10 +33,10 @@ A rule file holds every decision a RUN depends on: resource bindings, field defi
 For each completed RUN the Engine records:
 
 - `runs/<run-id>/manifest.json`: immutable output declarations, SHA-256 digests and integrity evidence.
-- `runs/<run-id>/inputs.snapshot.json`: pinned source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision; `configuration.snapshot.json`: the rule file.
+- `runs/<run-id>/inputs.snapshot.json`: pinned source objects and the confirmations the RUN relied on; `configuration.snapshot.json`: the rule file.
 - `runs/<run-id>/outputs/*.parquet`: named output tables.
 - `runs/<run-id>/audit/values.parquet`: every changed value, rejected value and finding with source object, source row and source column.
-- `runs/<run-id>/audit/summary.json`: counts per field and per step, the published outputs and the source column of each output column.
+- `runs/<run-id>/audit/summary.json` (`fairmorph.run-summary/1`): the machine-readable result – counts per field and per step, the published outputs and the source column of each output column.
 
 A new RUN never changes an earlier one: after a changed answer, the earlier RUN and its audit stay as they were. `list-runs` shows every RUN with the rule file and the field revisions it used.
 

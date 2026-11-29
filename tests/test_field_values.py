@@ -93,6 +93,17 @@ def test_required_pattern_and_date_limits(tmp_path):
     ]
 
 
+def test_columns_without_definition_are_read_as_unchanged_text(tmp_path):
+    frame, entries, summaries = _read(
+        tmp_path, "code,share,v\n007,1.50,1\n,2.0,2\n", _field("v", "integer")
+    )
+    assert frame.get_column("code").to_list() == ["007", None]
+    assert frame.get_column("share").to_list() == ["1.50", "2.0"]
+    assert frame.get_column("v").to_list() == [1, 2]
+    assert entries == []
+    assert [summary["key"] for summary in summaries] == ["t/v"]
+
+
 def test_defined_field_must_exist_in_header(tmp_path):
     with pytest.raises(ValueError, match="not in the source header"):
         _read(tmp_path, "a\n1\n", _field("v", "integer"))

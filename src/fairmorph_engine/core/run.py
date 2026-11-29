@@ -5,8 +5,9 @@ executes the declarative steps and publishes outputs and audit atomically:
 
 - ``audit/values.parquet``: every changed value, rejected value and finding with
   its source location (spec 2.11, 5.4);
-- ``audit/summary.json``: counts per field and per step, the published outputs and,
-  per output column, the source column its values come from (``column_origins``).
+- ``audit/summary.json`` (``fairmorph.run-summary/1``): counts per field and per
+  step, the published outputs and, per output column, the source column its values
+  come from (``column_origins``). It is the machine-readable result of the RUN.
 """
 
 import json
@@ -21,7 +22,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from fairmorph_engine import __version__
 from fairmorph_engine.core import rules as rule_files
-from fairmorph_engine.core.change_audit import ChangeAudit, values_frame
+from fairmorph_engine.core.change_audit import VALUES_VERSION, ChangeAudit, values_frame
 from fairmorph_engine.core.field_values import read_source
 from fairmorph_engine.core.project import digest
 from fairmorph_engine.core.sqlite_connection import connect, connect_read_only
@@ -29,6 +30,7 @@ from fairmorph_engine.core.steps import LINEAGE_PREFIX, execute_steps
 
 TRANSFORMATION_VERSION = rule_files.SCHEMA_VERSION
 INPUTS_VERSION = "fairmorph.rules.inputs/1"
+SUMMARY_VERSION = "fairmorph.run-summary/1"
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -142,6 +144,8 @@ def _summary(sha, approval, pins, field_summaries, steps, values, metrics, origi
     ]
     kinds = Counter(values.get_column("kind").to_list())
     return {
+        "schema_version": SUMMARY_VERSION,
+        "values_schema": VALUES_VERSION,
         "rules_sha256": sha,
         "rule_set_revision": approval["rule_set"]["revision"],
         "sources": pins,
@@ -166,7 +170,6 @@ def execute_run(project, sha, emit=lambda *_a, **_k: None):
     try:
         (staging / "outputs").mkdir()
         (staging / "audit").mkdir()
-        (staging / "reports").mkdir()
         metrics = []
         for name in config["outputs"]:
             frame = tables[name]
@@ -174,6 +177,7 @@ def execute_run(project, sha, emit=lambda *_a, **_k: None):
             metrics.append({"name": name, "rows": frame.height, "columns": frame.columns})
         values.write_parquet(staging / "audit" / "values.parquet")
         summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics, origins)
+        _validate_contract("run-summary", summary)
         _write_json(staging / "audit" / "summary.json", summary)
         snapshot = {
             "schema_version": INPUTS_VERSION,
@@ -181,22 +185,12 @@ def execute_run(project, sha, emit=lambda *_a, **_k: None):
             "sources": pins,
             "approval": approval,
         }
-        from fairmorph_engine.core.project_metadata import dataset_metadata_snapshot
-
-        dataset_metadata = dataset_metadata_snapshot(project)
-        if dataset_metadata is not None:
-            snapshot["dataset_metadata_snapshot"] = dataset_metadata
         _write_json(staging / "inputs.snapshot.json", snapshot)
         _write_json(staging / "configuration.snapshot.json", config)
-        _write_json(
-            staging / "reports" / "quality.json",
-            {"outputs": metrics, "counts": summary["counts"]},
-        )
         paths = [
             *(f"outputs/{n}.parquet" for n in config["outputs"]),
             "audit/values.parquet",
             "audit/summary.json",
-            "reports/quality.json",
             "inputs.snapshot.json",
             "configuration.snapshot.json",
         ]
@@ -299,17 +293,6 @@ def verify_run(project, run_dir, manifest):
         "sources": pins,
         "approval": approval,
     }
-    if "dataset_metadata_snapshot" in snapshot:
-        from fairmorph_engine.core.project_metadata import dataset_metadata_snapshot
-
-        saved_dataset = snapshot["dataset_metadata_snapshot"]
-        if (
-            not isinstance(saved_dataset, dict)
-            or dataset_metadata_snapshot(project, saved_dataset.get("revision_sha256"))
-            != saved_dataset
-        ):
-            raise ValueError("Historical RUN dataset metadata revision mismatch")
-        expected_snapshot["dataset_metadata_snapshot"] = saved_dataset
     if snapshot != expected_snapshot:
         raise ValueError("RUN source pins mismatch")
     reconstructed = {name: tables[name] for name in config["outputs"]}
@@ -324,5 +307,6 @@ def verify_run(project, run_dir, manifest):
     ]
     summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics, origins)
     saved_summary = json.loads((run_dir / "audit" / "summary.json").read_text(encoding="utf-8"))
+    _validate_contract("run-summary", saved_summary)
     if saved_summary != json.loads(json.dumps(summary)):
         raise ValueError("RUN audit summary mismatch")

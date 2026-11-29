@@ -35,6 +35,16 @@ def _run(tmp_path, project=None):
     rules = {
         "schema_version": "fairmorph.rules/1",
         "resources": {"survey": {"resource_id": imported["resource_id"], "format": "csv"}},
+        "fields": [
+            {
+                "resource": "survey",
+                "name": stage,
+                "type": "integer",
+                "description": f"Number of {stage} counted",
+                "fairmorph": {"status": "defined", "counting_unit": "individual"},
+            }
+            for stage in ("juveniles", "adults")
+        ],
         "steps": [
             {
                 "id": "long",

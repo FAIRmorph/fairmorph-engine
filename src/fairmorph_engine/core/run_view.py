@@ -86,7 +86,6 @@ def show_run(project: Path, run_id: str, limit: int = DEFAULT_LIMIT) -> dict:
         "rules_sha256": manifest["configuration_sha256"],
         "verified": True,
         "approval": snapshot["approval"],
-        "dataset_metadata": snapshot.get("dataset_metadata_snapshot"),
         "sources": sources,
         "fields": [
             {**field, "definition": definitions.get(field["key"])} for field in summary["fields"]

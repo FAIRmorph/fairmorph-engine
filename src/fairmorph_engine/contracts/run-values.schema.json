@@ -1,0 +1,59 @@
+{
+  "$schema": "https://datapackage.org/profiles/2.0/tableschema.json",
+  "title": "fairmorph.run-values/1",
+  "description": "Columns of audit/values.parquet: one row per value a RUN changed, could not process (rejected) or found outside a confirmed limit (finding). Values passed through unchanged have no row. Totals per kind are in audit/summary.json (fairmorph.run-summary/1).",
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "constraints": {"required": true, "enum": ["changed", "rejected", "finding"]}
+    },
+    {
+      "name": "rule",
+      "type": "string",
+      "description": "field:<resource>/<name> for a field definition, step:<id> for a step.",
+      "constraints": {"required": true, "pattern": "^(field|step):.+$"}
+    },
+    {
+      "name": "rule_revision",
+      "type": "string",
+      "description": "The field revision for a field definition, the rule file SHA-256 for a step.",
+      "constraints": {"required": true, "pattern": "^[0-9a-f]{64}$"}
+    },
+    {
+      "name": "source_object",
+      "type": "string",
+      "description": "SHA-256 of the source object the value comes from; empty if the value has no single source cell.",
+      "constraints": {"pattern": "^[0-9a-f]{64}$"}
+    },
+    {
+      "name": "source_row",
+      "type": "integer",
+      "description": "Row in the source file; the header is row 1.",
+      "constraints": {"minimum": 1}
+    },
+    {
+      "name": "source_column",
+      "type": "string",
+      "description": "Column name in the source file."
+    },
+    {
+      "name": "before_json",
+      "type": "string",
+      "description": "The value before, as JSON: {\"type\": \"missing\"} or {\"type\": <integer|number|boolean|date|string>, \"value\": ...}. Missing stays distinct from every value, including 0.",
+      "constraints": {"required": true}
+    },
+    {
+      "name": "after_json",
+      "type": "string",
+      "description": "The value after, encoded like before_json. For a finding it equals before_json.",
+      "constraints": {"required": true}
+    },
+    {
+      "name": "message",
+      "type": "string",
+      "description": "What happened, in words, for example the limit a finding is outside of."
+    }
+  ],
+  "missingValues": [""]
+}

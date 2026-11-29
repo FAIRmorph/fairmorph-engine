@@ -1,7 +1,8 @@
 """Dataset metadata (title, people, abstract, licence): draft -> immutable revision -> approval.
 
 The Workbench edits files, never passes scientific values to the Engine process.
-SQLite is the Engine-owned decision register; finished RUN snapshots pin revisions.
+SQLite is the Engine-owned decision register. The description is an input of an
+export, not of a RUN: each export manifest pins the revision it used.
 """
 
 import json
@@ -211,8 +212,8 @@ def approve_dataset_metadata(project: Path) -> dict:
     }
 
 
-def dataset_metadata_snapshot(project: Path, revision_sha256: str | None = None) -> dict | None:
-    """Verify historical revision independently of current pointer."""
+def dataset_metadata_revision(project: Path, revision_sha256: str | None = None) -> dict | None:
+    """Verify one approved revision (default: the current one), independent of the pointer."""
     with _database(project) as db:
         sha = revision_sha256 if revision_sha256 is not None else _current(db)
         if sha is None:

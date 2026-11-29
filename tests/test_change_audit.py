@@ -117,6 +117,7 @@ def test_no_cell_audit_for_unchanged_values_through_filter_join_unpivot(tmp_path
             ),
         ],
         "long",
+        fields=[_count_field("keep"), _count_field("count")],
     )
     result = pl.read_parquet(run / "outputs" / "long.parquet")
     assert result.columns == ["key", "label", "name", "value"]
@@ -154,6 +155,7 @@ def test_logs_only_derived_values_that_actually_change(tmp_path):
             )
         ],
         "normalized",
+        fields=[_count_field("count")],
     )
     assert pl.read_parquet(run / "outputs" / "normalized.parquet")["count"].to_list() == [
         0,
@@ -344,6 +346,7 @@ def test_distinct_removal_is_counted_without_doubling_cell_evidence(tmp_path):
             )
         ],
         "result",
+        fields=[_count_field("count")],
     )
     assert pl.read_parquet(run / "outputs" / "result.parquet")["count"].to_list() == [
         0,
