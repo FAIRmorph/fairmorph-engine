@@ -192,7 +192,6 @@ def verify_project(project: Path) -> dict:
         if not path.is_file() or sha256(path) != item["sha256"]:
             raise ValueError(f"Missing or corrupt source object: {item['object_path']}")
         objects.append(item["sha256"])
-    import_entries = {}
     imports_root = project / "imports"
     if imports_root.is_dir():
         for entry in imports_root.iterdir():
@@ -208,23 +207,6 @@ def verify_project(project: Path) -> dict:
             target = project / relative
             if not target.is_file() or target.is_symlink() or sha256(target) != record["sha256"]:
                 raise ValueError("Import record points to missing or corrupt object")
-            import_entries[entry.name] = record
-    for package_id in manifest["package_ids"]:
-        if not package_id or any(ch in package_id for ch in "/\\"):
-            raise ValueError("Invalid package identifier")
-        package_file = project / "packages" / package_id / "virtual-descriptor.json"
-        descriptor = json.loads(package_file.read_text(encoding="utf-8"))
-        validate_contract("virtual-package", descriptor)
-        if descriptor["package_id"] != package_id:
-            raise ValueError("Package identifier differs from manifest")
-        for resource in descriptor["resources"]:
-            if not any(
-                entry["role"] == resource["name"]
-                and entry["sha256"] == resource["sha256"]
-                and entry["object_path"] == resource["object_path"]
-                for entry in import_entries.values()
-            ):
-                raise ValueError("Package resource is not imported")
     runs = []
     for run_id in manifest["run_ids"]:
         verified_run(project, run_id)
@@ -252,6 +234,10 @@ def verify_project(project: Path) -> dict:
             source_run = project / "runs" / doc["source_run_id"] / "manifest.json"
             if doc["source_run_manifest_sha256"] != sha256(source_run):
                 raise ValueError("Export source RUN manifest changed")
+            if "dataset_metadata_revision_sha256" in doc:
+                from fairmorph_engine.core.project_metadata import dataset_metadata_revision
+
+                dataset_metadata_revision(project, doc["dataset_metadata_revision_sha256"])
             for item in doc["artifacts"]:
                 relative = Path(item["path"])
                 path = export / relative

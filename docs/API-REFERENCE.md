@@ -32,11 +32,10 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 
 - `initialize_project(project: Path, name: str = "FAIRmorph project") -> dict`: create directories and SQLite base schema; return project index.
 - `import_resource(project: Path, source: Path, role: str) -> dict`: validate file/role, store SHA object, write import manifest, register source; result includes `resource_id`, `sha256`, `object_path` and `state`.
-- `register_package(project: Path, package_id: str, resources: dict[str, dict]) -> dict`: register virtual package references without copying source bytes.
 - `digest(path: Path) -> str`: file SHA-256.
 - `write_json(path: Path, data: dict) -> None`: create a new JSON file; refuse overwrite.
 - `connection(project: Path)`: SQLite connection with foreign keys enabled.
-- `update_index(project: Path, object_entry=None, package_id=None) -> None`: replace `project.json` through a temporary file; not transactional with SQLite.
+- `update_index(project: Path, object_entry: dict) -> None`: add a source object to `project.json` through a temporary file; not transactional with SQLite.
 
 ## 3. Canonical JSON — `core.canonical`
 
@@ -70,7 +69,7 @@ The `--confirmed-by` argument is a user identity, not a four-eyes or external-re
 - `core.field_values.read_source(name, path, fmt, fields, object_sha)`: read one CSV source with its confirmed fields: missing-value tokens become missing, other cells are converted to the field type (or rejected), limits produce findings; adds the `__fm_row__<resource>` source-row column.
 - `core.steps.execute_steps(config, resources, on_step=...)`: run the allowlisted operators; source-row columns are carried through every operator.
 - `core.change_audit.ChangeAudit`: track the source column of every table column (including after joins and wide-to-long steps), record each value a `table.derive/1` step changes with its source location, and count rows per step.
-- `core.run.execute_run`: check confirmations, apply fields and steps, write outputs, `audit/values.parquet` and `audit/summary.json`.
+- `core.run.execute_run`: check confirmations, apply fields and steps, write outputs, `audit/values.parquet` and `audit/summary.json` (validated against `run-summary.schema.json`).
 - `core.run.verify_run`: replay the pinned rule file and reject modified outputs, audit entries, summaries or confirmation records, including after a forged audit file hash.
 
 A value derived from several columns (for example a concatenated identifier) has no single source value; the summary counts such fields under `derived_fields` with `baseline: null`.
@@ -81,7 +80,7 @@ A value derived from several columns (for example a concatenated identifier) has
 - `approve_dataset_metadata(project) -> dict`: read the separate approval file and approve the staged revision it names.
 - `show_dataset_metadata(project) -> dict`: the current approved revision, with its descriptive `metadata`.
 - `approved_dataset_metadata(project) -> dict`: the current approved revision in full, used for EML.
-- `dataset_metadata_snapshot(project, revision_sha256=None) -> dict | None`: the revision a RUN pins.
+- `dataset_metadata_revision(project, revision_sha256=None) -> dict | None`: verify one approved revision (default: the current one), as pinned by an export.
 
 ## 8. Darwin Core Archive and EML — `core.dwca_export`
 

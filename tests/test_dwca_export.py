@@ -260,6 +260,20 @@ def test_two_exports_of_one_run_have_identical_archives(tmp_path):
     assert first["archive_sha256"] == second["archive_sha256"]
 
 
+def test_export_pins_the_dataset_description_and_verification_checks_it(tmp_path):
+    project, run_id, _ = _project(tmp_path)
+    sha = _metadata(project, creators=[PERSON], contacts=[PERSON])
+    run_snapshot = (project / "runs" / run_id / "inputs.snapshot.json").read_bytes()
+    result = export_dwca(project, run_id, lambda *_a, **_k: None)
+    assert result["dataset_metadata_revision_sha256"] == sha
+    # The description is an input of the export; the RUN does not change.
+    assert (project / "runs" / run_id / "inputs.snapshot.json").read_bytes() == run_snapshot
+    assert verify_project(project)["exports"] == 1
+    (project / "configurations" / "dataset-metadata" / f"{sha}.json").write_text("{}", "utf-8")
+    with pytest.raises(ValueError, match="changed or missing"):
+        verify_project(project)
+
+
 def test_export_needs_a_mapping_and_approved_people(tmp_path):
     project, run_id, _ = _project(tmp_path, mappings=None)
     _metadata(project, creators=[PERSON], contacts=[PERSON])

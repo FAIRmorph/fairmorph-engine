@@ -1,4 +1,4 @@
-"""Dataset-independent project, object store, resource import and package catalog."""
+"""Dataset-independent project, object store and resource import."""
 
 import hashlib
 import json
@@ -30,13 +30,12 @@ def connection(project: Path):
     return connect(project / "catalog" / "catalog.sqlite")
 
 
-def update_index(project: Path, object_entry=None, package_id=None) -> None:
+def update_index(project: Path, object_entry: dict) -> None:
     path = project / "project.json"
     value = json.loads(path.read_text(encoding="utf-8"))
-    if object_entry and object_entry["sha256"] not in {v["sha256"] for v in value["input_objects"]}:
-        value["input_objects"].append(object_entry)
-    if package_id and package_id not in value["package_ids"]:
-        value["package_ids"].append(package_id)
+    if object_entry["sha256"] in {v["sha256"] for v in value["input_objects"]}:
+        return
+    value["input_objects"].append(object_entry)
     temp = path.with_name(f".project.{uuid.uuid4().hex}.tmp")
     temp.write_text(json.dumps(value, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     os.replace(temp, path)
@@ -50,7 +49,6 @@ def initialize_project(project: Path, name: str = "FAIRmorph project") -> dict:
     for subdir in (
         "objects/sha256",
         "imports",
-        "packages",
         "configurations",
         "runs",
         "exports",
@@ -67,13 +65,6 @@ def initialize_project(project: Path, name: str = "FAIRmorph project") -> dict:
             object_sha256 TEXT NOT NULL REFERENCES source_objects(sha256),
             import_id TEXT NOT NULL UNIQUE, state TEXT NOT NULL DEFAULT 'imported_unmapped');
           CREATE INDEX IF NOT EXISTS source_resources_hash ON source_resources(object_sha256);
-          CREATE TABLE IF NOT EXISTS packages (
-            package_id TEXT PRIMARY KEY, descriptor_path TEXT NOT NULL UNIQUE,
-            revision_sha256 TEXT NOT NULL);
-          CREATE TABLE IF NOT EXISTS package_resources (
-            package_id TEXT NOT NULL REFERENCES packages(package_id),
-            resource_id TEXT NOT NULL REFERENCES source_resources(resource_id),
-            role TEXT NOT NULL, PRIMARY KEY (package_id, role));
         """)
         db.execute("INSERT OR IGNORE INTO project_meta VALUES ('schema_version', '1')")
     target = project / "project.json"
@@ -85,7 +76,6 @@ def initialize_project(project: Path, name: str = "FAIRmorph project") -> dict:
                 "project_id": str(uuid.uuid4()),
                 "name": name,
                 "catalog_schema_version": "1",
-                "package_ids": [],
                 "run_ids": [],
                 "input_objects": [],
             },
@@ -142,44 +132,5 @@ def import_resource(project: Path, source: Path, role: str) -> dict:
             "INSERT OR IGNORE INTO source_resources VALUES (?, ?, ?, ?, ?)",
             (resource_id, source.name, checksum, import_id, "imported_unmapped"),
         )
-    update_index(project, object_entry={"sha256": checksum, "object_path": relative})
+    update_index(project, {"sha256": checksum, "object_path": relative})
     return {**manifest, "resource_id": resource_id, "state": "imported_unmapped"}
-
-
-def register_package(project: Path, package_id: str, resources: dict[str, dict]) -> dict:
-    """Register a virtual package without copying original objects."""
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", package_id) or package_id in (".", ".."):
-        raise ValueError("Invalid package ID")
-    if not resources:
-        raise ValueError("Package must contain resources")
-    entries = []
-    for role, resource in sorted(resources.items()):
-        if role != resource["role"]:
-            raise ValueError("Role mismatch")
-        entries.append(
-            {"name": role, "sha256": resource["sha256"], "object_path": resource["object_path"]}
-        )
-    descriptor = {
-        "schema_version": "fairmorph.virtual-package/1",
-        "package_id": package_id,
-        "virtual": True,
-        "resources": entries,
-    }
-    path = project / "packages" / package_id / "virtual-descriptor.json"
-    if path.exists():
-        if json.loads(path.read_text(encoding="utf-8")) != descriptor:
-            raise ValueError("Existing package revision differs")
-    else:
-        write_json(path, descriptor)
-    with connection(project) as db:
-        db.execute(
-            "INSERT OR IGNORE INTO packages VALUES (?, ?, ?)",
-            (package_id, f"packages/{package_id}/virtual-descriptor.json", digest(path)),
-        )
-        for role, resource in sorted(resources.items()):
-            db.execute(
-                "INSERT OR IGNORE INTO package_resources VALUES (?, ?, ?)",
-                (package_id, resource["resource_id"], role),
-            )
-    update_index(project, package_id=package_id)
-    return descriptor

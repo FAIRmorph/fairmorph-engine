@@ -8,7 +8,6 @@
     "project_id",
     "name",
     "catalog_schema_version",
-    "package_ids",
     "run_ids",
     "input_objects"
   ],
@@ -26,13 +25,6 @@
     },
     "catalog_schema_version": {
       "const": "1"
-    },
-    "package_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "uniqueItems": true
     },
     "run_ids": {
       "type": "array",

@@ -8,13 +8,14 @@ import sys
 import pytest
 
 from fairmorph_engine.core.export import verify_project
-from fairmorph_engine.core.project import import_resource, initialize_project, register_package
+from fairmorph_engine.core.project import import_resource, initialize_project
 
 
-def test_arbitrary_import_and_virtual_package(tmp_path):
+def test_arbitrary_import_stores_identical_bytes_once(tmp_path):
     project = tmp_path / "research.fairmorph"
     index = initialize_project(project, "Independent research")
-    assert index["package_ids"] == []
+    assert "package_ids" not in index
+    assert not (project / "packages").exists()
     a, b = tmp_path / "one.txt", tmp_path / "two.txt"
     a.write_bytes(b"same bytes\n")
     b.write_bytes(b"same bytes\n")
@@ -26,17 +27,8 @@ def test_arbitrary_import_and_virtual_package(tmp_path):
     assert len(list((project / "objects/sha256").glob("*/*"))) == 1
     with sqlite3.connect(project / "catalog/catalog.sqlite") as connection:
         assert connection.execute("SELECT count(*) FROM source_resources").fetchone()[0] == 2
-    package = register_package(
-        project, "field-campaign", {"measurements": first, "records": second}
-    )
-    assert len(package["resources"]) == 2
-    assert (
-        register_package(project, "field-campaign", {"measurements": first, "records": second})
-        == package
-    )
     assert verify_project(project)["completed_runs"] == 0
     updated = json.loads((project / "project.json").read_text(encoding="utf-8"))
-    assert updated["package_ids"] == ["field-campaign"]
     assert len(updated["input_objects"]) == 1
     assert initialize_project(project)["project_id"] == index["project_id"]
 

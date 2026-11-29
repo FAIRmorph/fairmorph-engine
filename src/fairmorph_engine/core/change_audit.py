@@ -11,24 +11,29 @@ a value comes from. After ``table.unpivot/1`` the source column of a value is th
 row's entry in the variable column.
 """
 
+import json
 import math
+from pathlib import Path
 
 import polars as pl
 
 from fairmorph_engine.core.field_values import json_value
 from fairmorph_engine.core.steps import LINEAGE_PREFIX, lineage_column
 
-VALUE_SCHEMA = {
-    "kind": pl.String,
-    "rule": pl.String,
-    "rule_revision": pl.String,
-    "source_object": pl.String,
-    "source_row": pl.Int64,
-    "source_column": pl.String,
-    "before_json": pl.String,
-    "after_json": pl.String,
-    "message": pl.String,
-}
+VALUES_VERSION = "fairmorph.run-values/1"
+_VALUES_CONTRACT = Path(__file__).resolve().parents[1] / "contracts" / "run-values.schema.json"
+_POLARS_TYPES = {"string": pl.String, "integer": pl.Int64}
+
+
+def _value_schema() -> dict:
+    """Columns of ``audit/values.parquet``, read from its Table Schema contract."""
+    contract = json.loads(_VALUES_CONTRACT.read_text(encoding="utf-8"))
+    if contract["title"] != VALUES_VERSION:
+        raise ValueError("Unexpected audit values contract")
+    return {field["name"]: _POLARS_TYPES[field["type"]] for field in contract["fields"]}
+
+
+VALUE_SCHEMA = _value_schema()
 
 
 def _value_sources(expression: dict) -> set[str]:

@@ -11,9 +11,10 @@ All contracts are located in `src/fairmorph_engine/contracts/` and are packaged 
 | Contract | Purpose |
 | --- | --- |
 | `import.schema.json` | Immutable source import evidence |
-| `virtual-package.schema.json` | Virtual package resource references |
 | `rules.schema.json` | Rule file: field definitions (Table Schema with a `fairmorph` extension), steps with purpose and allowlisted operators, export mappings |
 | `run.schema.json` | RUN manifest, status and artifact declarations |
+| `run-summary.schema.json` | `audit/summary.json`, the machine-readable result of a RUN (`fairmorph.run-summary/1`) |
+| `run-values.schema.json` | Table Schema of `audit/values.parquet`, the individual audit entries (`fairmorph.run-values/1`) |
 | `dataset-metadata.schema.json`, `dataset-metadata-approval.schema.json` | Dataset metadata (title, abstract, language, licence, creators, contacts) and its separate approval |
 | `export.schema.json` | Export manifest: source RUN, profile, dataset metadata revision, artifacts and hashes |
 
@@ -37,12 +38,14 @@ See the [User Guide](USER-GUIDE.md) for a worked example.
 
 Named output Parquet tables are published. The audit has two artefacts:
 
-- `audit/values.parquet`: one row per changed value, rejected value (not convertible to the field type; held as missing in the result) and finding (outside a confirmed limit; kept unchanged), with `kind`, `rule` (`field:<key>` or `step:<id>`), `rule_revision`, `source_object` (SHA-256), `source_row` (row in the source file, header = 1), `source_column`, `before_json`, `after_json` and `message`. Values passed through unchanged have no entry.
-- `audit/summary.json`: per field the values read, missing, changed by a conversion, valid (for numbers also how many are zero in the source), rejected and findings and whether the field was confirmed; per step the rows in and out, records left out and changed values; the published outputs; and `column_origins`, per published table and column the source column its values come from (`{"source": "<resource>/<column>"}`), after `table.unpivot/1` the column naming each value's source (`{"source_by": <column>, "sources": {<label>: "<resource>/<column>"}}`), or `null`.
+- `audit/values.parquet` (columns described by the Table Schema `run-values.schema.json`): one row per changed value, rejected value (not convertible to the field type; held as missing in the result) and finding (outside a confirmed limit; kept unchanged), with `kind`, `rule` (`field:<key>` or `step:<id>`), `rule_revision`, `source_object` (SHA-256), `source_row` (row in the source file, header = 1), `source_column`, `before_json`, `after_json` and `message`. Values passed through unchanged have no entry.
+- `audit/summary.json` (`schema_version = fairmorph.run-summary/1`, JSON Schema `run-summary.schema.json`, validated when written and when verified): the rule file and rule set revision, the bound source objects; per field the values read, missing, changed by a conversion, valid (for numbers also how many are zero in the source), rejected and findings and whether the field was confirmed; per step the rows in and out, records left out and changed values; the published outputs; and `column_origins`, per published table and column the source column its values come from (`{"source": "<resource>/<column>"}`), after `table.unpivot/1` the column naming each value's source (`{"source_by": <column>, "sources": {<label>: "<resource>/<column>"}}`), or `null`; and the totals per kind of audit entry. It is the machine-readable result of a RUN: a pipeline that uses the Engine without the Workbench reads it, and the RUN writes no second summary.
+
+Columns without a field definition are read as text, unchanged; no type is inferred and nothing is checked. An empty cell is missing, as by the Table Schema default.
 
 A RUN never changes after it is published; a new answer leads to a new RUN. `list-runs` lists all RUNs with their rule file, rule set revision and field revisions.
 
-`inputs.snapshot.json` pins the source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision. `configuration.snapshot.json` holds the rule file. `verify-project` replays the rule file and verifies outputs, audit and these frozen dependencies.
+`inputs.snapshot.json` pins the source objects and the confirmations the RUN relied on. `configuration.snapshot.json` holds the rule file. `verify-project` replays the rule file and verifies outputs, audit and these frozen dependencies. The dataset metadata are an input of an export, not of a RUN: the export manifest pins the approved revision it used, and `verify-project` checks that this revision is unchanged.
 
 RUN verification checks source and confirmation references in addition to artifact bytes. Checksums alone cannot establish scientific validity.
 
@@ -50,7 +53,7 @@ RUN verification checks source and confirmation references in addition to artifa
 
 `export_data_package` (CLI `export-package`) verifies one RUN and writes each of its output tables as a CSV resource of `package/datapackage.json` (Data Package 2.0 descriptor), with a basic Table Schema derived from the column types; `export-manifest.json` pins the artifacts and the source RUN. The audit stays with the RUN. The package is not yet validated with Frictionless and carries no field descriptions; it is not a Darwin Core Archive.
 
-The internal `project.json` and `packages/<id>/virtual-descriptor.json` are **FAIRmorph-specific project contracts**, not standard Data Packages. Planned Frictionless integration will describe and technically validate resources and exchange packages; Polars-based transformations, reviewed scientific meanings and RUN audits remain separate. [Implementation status and roadmap](https://www.fairmorph.org/guide/prototype-fund/).
+The project folder is not a Data Package: `project.json` and the import, RUN and export manifests are **FAIRmorph-specific project contracts**, and a Data Package exists only as an export. Planned Frictionless integration will describe and technically validate resources and exchange packages; Polars-based transformations, reviewed scientific meanings and RUN audits remain separate. [Implementation status and roadmap](https://www.fairmorph.org/guide/prototype-fund/).
 
 ## 6. Darwin Core Archive with EML
 

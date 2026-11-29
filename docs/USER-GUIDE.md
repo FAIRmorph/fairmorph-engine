@@ -169,7 +169,6 @@ survey.fairmorph/
     outputs/counts.parquet
     audit/values.parquet
     audit/summary.json
-    reports/quality.json
   exports/<export-id>/
     export-manifest.json
     package/datapackage.json   (Data Package)
@@ -177,7 +176,7 @@ survey.fairmorph/
     package/dwca.zip           (Darwin Core Archive)
 ```
 
-The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, changed by a conversion, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
+The audit has two parts. `audit/values.parquet` lists every value the RUN changed, could not convert to the field's type (*rejected*) or found outside a confirmed limit (*finding*), each with the source file (SHA-256), the row in that file (the header is row 1), the column and the value before and after; values passed through unchanged have no entry. `audit/summary.json` counts per field (read, missing, changed by a conversion, valid, rejected, findings) and per step (rows in and out, records left out: here `drop-empty` leaves out 1 of 6). `audit/summary.json` is the machine-readable result of the RUN (JSON Schema `fairmorph.run-summary/1`); scripts read it instead of parsing output. `inputs.snapshot.json` records the confirmations the RUN relied on. The manifest hashes every artefact, and `verify-project` replays the rule file to check them.
 
 A value outside a limit is kept unchanged and only reported. A cell that cannot be read as the field's type is held as missing in the result and listed with its original text.
 

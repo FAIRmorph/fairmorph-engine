@@ -15,7 +15,9 @@ The field counts state how many cells were read, missing, changed by a
 conversion, valid (and, for numbers, how many of them are zero in the source),
 rejected and findings.
 
-Columns without a field definition are read as Polars provides them.
+Columns without a field definition are read as text, unchanged: no type is
+inferred and nothing is checked. An empty cell is missing, as by the Table Schema
+default.
 """
 
 import csv
@@ -140,8 +142,9 @@ def read_source(name: str, path: Path, fmt: str, fields: list[dict], object_sha:
         )
     defined = [field for field in fields if field["resource"] == name]
     _, raw = read_csv_columns(path, [field["name"] for field in defined])
-    # Defined columns are read as text; their values come from the original cells.
-    frame = pl.read_csv(path, schema_overrides={field["name"]: pl.String for field in defined})
+    # Every column is read as text, nothing is inferred (spec 5.4 (2)); defined
+    # columns then take their values from the original cells.
+    frame = pl.read_csv(path, infer_schema=False)
     entries, summaries = [], []
     columns = []
     for field in defined:

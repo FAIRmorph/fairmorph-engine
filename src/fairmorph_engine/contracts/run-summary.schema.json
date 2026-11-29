@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.fairmorph.org/contracts/run-summary/1",
+  "title": "FAIRmorph RUN audit summary (audit/summary.json)",
+  "description": "The machine-readable result of a RUN: counts per field and step, the published tables and the origin of every published column. The individual entries behind the counts are in audit/values.parquet (fairmorph.run-values/1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "values_schema",
+    "rules_sha256",
+    "rule_set_revision",
+    "sources",
+    "fields",
+    "steps",
+    "outputs",
+    "column_origins",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {"const": "fairmorph.run-summary/1"},
+    "values_schema": {"const": "fairmorph.run-values/1"},
+    "rules_sha256": {"$ref": "#/$defs/sha256"},
+    "rule_set_revision": {"$ref": "#/$defs/sha256"},
+    "sources": {
+      "description": "The source objects bound to the rule file's resources.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "resource_id", "sha256", "object_path", "format"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "resource_id": {"type": "string", "minLength": 1},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "object_path": {"type": "string", "pattern": "^objects/sha256/[0-9a-f]{2}/[0-9a-f]{64}$"},
+          "format": {"enum": ["csv", "parquet"]}
+        }
+      }
+    },
+    "fields": {
+      "description": "Every field of the rule file. Counts are present for the confirmed fields the RUN applied.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "revision", "used_by", "confirmed"],
+        "properties": {
+          "key": {"type": "string", "pattern": "^[^/]+/.+$"},
+          "revision": {"$ref": "#/$defs/sha256"},
+          "used_by": {"type": "array", "items": {"type": "string"}},
+          "confirmed": {"type": "boolean"},
+          "type": {"type": "string"},
+          "read": {"$ref": "#/$defs/count"},
+          "missing": {"$ref": "#/$defs/count"},
+          "changed": {"$ref": "#/$defs/count"},
+          "valid": {"$ref": "#/$defs/count"},
+          "zeros": {"$ref": "#/$defs/count"},
+          "rejected": {"$ref": "#/$defs/count"},
+          "findings": {"$ref": "#/$defs/count"}
+        },
+        "dependentRequired": {
+          "read": ["type", "missing", "changed", "valid", "rejected", "findings"]
+        }
+      }
+    },
+    "steps": {
+      "description": "Every step in processing order. Row counts are rows of tables, not records of the source.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "operator",
+          "purpose",
+          "uses",
+          "input_tables",
+          "input_rows",
+          "output_table",
+          "output_rows",
+          "records_left_out",
+          "values_changed",
+          "derived_fields"
+        ],
+        "properties": {
+          "step_id": {"type": "string", "minLength": 1},
+          "operator": {"type": "string", "pattern": "^table\\.[a-z_]+/[0-9]+$"},
+          "purpose": {"type": ["string", "null"]},
+          "uses": {"type": "array", "items": {"type": "string"}},
+          "input_tables": {"type": "array", "items": {"type": "string"}},
+          "input_rows": {"type": "array", "items": {"$ref": "#/$defs/count"}},
+          "output_table": {"type": "string", "minLength": 1},
+          "output_rows": {"$ref": "#/$defs/count"},
+          "records_left_out": {"$ref": "#/$defs/count"},
+          "values_changed": {"$ref": "#/$defs/count"},
+          "derived_fields": {
+            "description": "Columns a table.derive/1 step writes. With a baseline (the column the value replaces), the values that differ from it are counted as changed.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "baseline", "read"],
+              "properties": {
+                "field": {"type": "string", "minLength": 1},
+                "baseline": {"type": ["string", "null"]},
+                "read": {"$ref": "#/$defs/count"},
+                "changed": {"$ref": "#/$defs/count"},
+                "unchanged": {"$ref": "#/$defs/count"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "rows", "columns"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "rows": {"$ref": "#/$defs/count"},
+          "columns": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "column_origins": {
+      "description": "Per published table and column: the source field its values come from ({source}), the column that names the source field of each value after table.unpivot/1 ({source_by, sources}), or null if unknown.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source"],
+              "properties": {"source": {"type": "string", "pattern": "^[^/]+/.+$"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_by", "sources"],
+              "properties": {
+                "source_by": {"type": "string", "minLength": 1},
+                "sources": {
+                  "type": "object",
+                  "additionalProperties": {"type": "string", "pattern": "^[^/]+/.+$"}
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "counts": {
+      "description": "Totals of the entries in audit/values.parquet by kind.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changed", "rejected", "finding"],
+      "properties": {
+        "changed": {"$ref": "#/$defs/count"},
+        "rejected": {"$ref": "#/$defs/count"},
+        "finding": {"$ref": "#/$defs/count"}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "count": {"type": "integer", "minimum": 0}
+  }
+}
