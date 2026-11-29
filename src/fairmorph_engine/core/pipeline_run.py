@@ -8,8 +8,6 @@ executes the declarative steps and publishes outputs and audit atomically:
 - ``audit/summary.json``: counts per field and per step, the published outputs.
 """
 
-import csv
-import hashlib
 import json
 import os
 import uuid
@@ -25,11 +23,11 @@ from fairmorph_engine.core.change_audit import ChangeAudit, values_frame
 from fairmorph_engine.core.field_values import read_source
 from fairmorph_engine.core.pipeline import LINEAGE_PREFIX, execute_pipeline
 from fairmorph_engine.core.project import digest
-from fairmorph_engine.core.registry import canonical_bytes
 from fairmorph_engine.core.sqlite_connection import connect
 
 TRANSFORMATION_VERSION = rule_files.SCHEMA_VERSION
 INPUTS_VERSION = "fairmorph.rules.inputs/1"
+
 
 def _write_json(path: Path, value: dict) -> None:
     """Write a new JSON artefact; never overwrite an existing one."""
@@ -43,12 +41,6 @@ def _validate_contract(name: str, document: dict) -> None:
     target = Path(__file__).resolve().parents[1] / "contracts" / f"{name}.schema.json"
     schema = json.loads(target.read_text(encoding="utf-8"))
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(document)
-
-
-def pipeline_path(project, sha):
-    if not re.fullmatch(r"[0-9a-f]{64}", sha):
-        raise ValueError("Invalid pipeline SHA-256")
-    return project / "configurations" / "pipelines" / f"{sha}.json"
 
 
 def validate_pipeline(config):
@@ -86,27 +78,15 @@ def load_pipeline(project, sha):
     return config
 
 
-def _check_csv_structure(path: Path) -> None:
-    """Reject CSV files whose rows do not match the header.
-
-    Polars would fill a short row with nulls, turning a malformed row into
-    missing values without any record of it.
-    """
-    with path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
-        try:
-            header = next(reader)
-        except StopIteration as error:
-            raise ValueError("CSV source has no header row") from error
-        if len(header) != len(set(header)):
-            raise ValueError("CSV header contains duplicate column names")
-        for row in reader:
-            if len(row) != len(header):
-                raise ValueError(f"Malformed CSV row at line {reader.line_num}")
+def _confirmed_fields(config, approval):
+    """Only confirmed field revisions are applied to the data (spec 5.4)."""
+    confirmed = {f["key"] for f in approval["fields"] if f["confirmation"] is not None}
+    return [f for f in config["fields"] if rule_files.field_key(f) in confirmed]
 
 
-def resolve_resources(project, config):
-    frames, pins = {}, []
+def load_sources(project, config, fields):
+    """Read every bound source object with lineage, the given typed fields and field audit."""
+    frames, pins, entries, summaries = {}, [], [], []
     catalog = project / "catalog" / "catalog.sqlite"
     if not catalog.is_file() or catalog.is_symlink():
         raise ValueError("Catalog missing")
@@ -119,28 +99,80 @@ def resolve_resources(project, config):
             ).fetchone()
             if row is None:
                 raise ValueError("Resource not imported")
-            sha = row[0]
-            if not re.fullmatch(r"[0-9a-f]{64}", sha):
-                raise ValueError("Invalid resource hash")
-            relative = f"objects/sha256/{sha[:2]}/{sha}"
-            path = project / relative
-            if not path.is_file() or path.is_symlink() or digest(path) != sha:
-                raise ValueError("Immutable source missing or modified")
-            if binding["format"] == "csv":
-                _check_csv_structure(path)
-                frames[name] = pl.read_csv(path)
-            else:
-                frames[name] = pl.read_parquet(path)
-            pins.append(
-                {
-                    "name": name,
-                    "resource_id": binding["resource_id"],
-                    "sha256": sha,
-                    "object_path": relative,
-                    "format": binding["format"],
-                }
-            )
-    return frames, pins
+            bound.append((name, binding, row[0]))
+    for name, binding, sha in bound:
+        if len(sha) != 64 or set(sha) - set("0123456789abcdef"):
+            raise ValueError("Invalid resource hash")
+        relative = f"objects/sha256/{sha[:2]}/{sha}"
+        path = project / relative
+        if not path.is_file() or path.is_symlink() or digest(path) != sha:
+            raise ValueError("Immutable source missing or modified")
+        frame, field_entries, field_summaries = read_source(
+            name, path, binding["format"], fields, sha
+        )
+        frames[name] = frame
+        entries += field_entries
+        summaries += field_summaries
+        pins.append(
+            {
+                "name": name,
+                "resource_id": binding["resource_id"],
+                "sha256": sha,
+                "object_path": relative,
+                "format": binding["format"],
+            }
+        )
+    return frames, pins, entries, summaries
+
+
+def strip_lineage(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.select([c for c in frame.columns if not c.startswith(LINEAGE_PREFIX)])
+
+
+def resolve_resources(project, config):
+    """Return the bound source tables, typed by their confirmed fields, and their pins."""
+    approval = rule_files.approval_status(project, rule_files.sha256(config), config)
+    frames, pins, _, _ = load_sources(project, config, _confirmed_fields(config, approval))
+    return {name: strip_lineage(frame) for name, frame in frames.items()}, pins
+
+
+def _evaluate(project, sha, config, approval):
+    frames, pins, field_entries, field_summaries = load_sources(
+        project, config, _confirmed_fields(config, approval)
+    )
+    audit = ChangeAudit(sha, frames, {pin["name"]: pin["sha256"] for pin in pins})
+    tables = execute_pipeline({"steps": config["steps"]}, frames, on_step=audit.observe)
+    clean = {name: strip_lineage(frame) for name, frame in tables.items()}
+    values = values_frame(field_entries + audit.entries)
+    return clean, pins, values, field_summaries, audit.steps
+
+
+def _summary(sha, approval, pins, field_summaries, steps, values, metrics):
+    counts = {summary["key"]: summary for summary in field_summaries}
+    fields = [
+        {
+            "key": field["key"],
+            "revision": field["revision"],
+            "used_by": field["used_by"],
+            "confirmed": field["confirmation"] is not None,
+            **{
+                k: v
+                for k, v in counts.get(field["key"], {}).items()
+                if k not in ("key", "revision")
+            },
+        }
+        for field in approval["fields"]
+    ]
+    kinds = Counter(values.get_column("kind").to_list())
+    return {
+        "rules_sha256": sha,
+        "rule_set_revision": approval["rule_set"]["revision"],
+        "sources": pins,
+        "fields": fields,
+        "steps": steps,
+        "outputs": metrics,
+        "counts": {kind: kinds.get(kind, 0) for kind in ("changed", "rejected", "finding")},
+    }
 
 
 def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):

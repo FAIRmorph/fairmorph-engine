@@ -89,7 +89,7 @@ def test_pipeline_rejects_undeclared_outputs(tmp_path):
     config = configuration("resource-placeholder")
     config["outputs"] = ["missing"]
     with pytest.raises(ValueError, match="produced"):
-        register_pipeline(project, config)
+        register_pipeline(project, as_rules(config))
 
 
 @pytest.mark.parametrize("content", ["event,count\ne1,1\ne2\n", "event,count\ne1,1,extra\n"])
@@ -100,7 +100,7 @@ def test_pipeline_rejects_malformed_csv_rows(tmp_path, content):
     source = tmp_path / "survey.csv"
     source.write_text(content, encoding="utf-8")
     resource = import_resource(project, source, "survey")
-    sha = register_pipeline(project, configuration(resource["resource_id"]))["pipeline_sha256"]
+    sha = register_confirmed(project, configuration(resource["resource_id"]))
     with pytest.raises(ValueError, match="Malformed CSV row"):
-        select_project_pipeline(project, sha)
+        select_project_rules(project, sha)
     assert not list((project / "runs").iterdir())

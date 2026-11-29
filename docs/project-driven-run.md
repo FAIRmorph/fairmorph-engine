@@ -1,6 +1,6 @@
 # Project-driven RUNs
 
-This guide covers the Engine's **declarative DAG workflow** with field semantics, entity profiles and relations; the [user guide](USER-GUIDE.md) shows the basic pipeline. Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
+This guide covers rule files with entity projections, profiles and relations; the [user guide](USER-GUIDE.md) shows a basic rule file. Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
 
 ## 1. How a project-driven run works
 
@@ -36,10 +36,10 @@ The [user guide](USER-GUIDE.md) shows a complete technical rule file with field 
 For each completed RUN/2 the Engine records:
 
 - `runs/<run-id>/manifest.json`: immutable output declarations, SHA-256 digests and integrity evidence.
-- `runs/<run-id>/inputs.snapshot.json` and `configuration.snapshot.json`: pinned input/configuration and applicable reviewed decisions.
-- `runs/<run-id>/outputs/*.parquet`: named output tables from the pipeline.
-- `runs/<run-id>/audit/pipeline.json`: selected input/output cardinalities, operator rules and execution evidence.
-- `audit/value_changes.parquet` **only if directly comparable values were actually modified** by a supported derivation. It is not a mandatory per-cell history for unchanged data.
+- `runs/<run-id>/inputs.snapshot.json`: pinned source objects and the confirmations the RUN relied on; `configuration.snapshot.json`: the rule file.
+- `runs/<run-id>/outputs/*.parquet`: named output tables.
+- `runs/<run-id>/audit/values.parquet`: every changed value, rejected value and finding with source object, source row and source column.
+- `runs/<run-id>/audit/summary.json`: counts per field and per step, the published outputs.
 
 ## 3. Add scientific Entity projections only with explicit decisions
 

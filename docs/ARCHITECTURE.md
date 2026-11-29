@@ -28,18 +28,19 @@ Unchanged CSV / Parquet input files
       Independent target-specific export prototypes
 ```
 
-There is one RUN path: a registered pipeline produces named tables (and approved entity projections), `audit/pipeline.json` and, when derived values change, `audit/value_changes.parquet`.
+There is one RUN path: a registered and confirmed rule file produces named tables (and approved entity projections), `audit/values.parquet` and `audit/summary.json`.
 
 ## 2. Responsibilities
 
 | Component | Responsibility |
 | --- | --- |
-| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned pipeline |
+| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned rule file |
 | `core.registry`, `core.entity_projection` | Append-only SourceFieldDefinition revisions, user confirmations, explicit SamplingEvent and optional Occurrence/MeasurementOrFact projection |
 | `core.schema_registry`, `core.domain_profiles` | Immutable, locally approved schema ID + SemVer + SHA pins; eight domain schema drafts and envelope; validate three live entity types |
 | `core.metadata_revisions` | Explicitly curated, user-approved metadata-envelope revisions and historical snapshots, separate from observation Parquet |
 | `core.relation_assertions` | Four event/occurrence/measurement relations, append-only assert/replace/retract, current view, historical RUN snapshot; type/cardinality/cycle checks |
-| `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators, per-step row summaries, changed-value audit, immutable published RUN/2 and replay verification |
+| `core.rules`, `core.field_values` | Rule files, field, rule set and file revisions, append-only confirmations; typed reading of confirmed fields with rejections and limit findings |
+| `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN/2 and replay verification |
 | `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
 | `core.publication_*`, `core.eml_compiler` | Independently controlled EML / Darwin Core adapter primitives; not complete generalized publication lifecycle |
 | Workbench / website | Separate frontend and product surfaces; the CS-PHOC automated test does **not** exercise the Workbench |

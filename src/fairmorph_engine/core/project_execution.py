@@ -1,6 +1,6 @@
 """Project-selected execution entry point; Data Package descriptors remain data-only.
 
-The project must explicitly pin one registered pipeline revision (SHA-256). Nothing
+The project must explicitly pin one registered rule file revision (SHA-256). Nothing
 is inferred from catalog ordering, and no caller-supplied runtime config is used.
 """
 
@@ -24,14 +24,14 @@ def _project_descriptor(project: Path) -> tuple[Path, dict]:
 
 
 def execute_project_run(project: Path, emit=lambda *_a, **_k: None) -> dict:
-    """Run only the explicitly selected project pipeline as an immutable RUN/2."""
+    """Run only the explicitly selected rule file as an immutable RUN/2."""
     _, descriptor = _project_descriptor(project)
-    pipeline_sha256 = descriptor.get("active_pipeline_sha256")
-    if not pipeline_sha256:
-        raise ValueError("Project has no selected pipeline; use select-pipeline first")
+    rules_sha256 = descriptor.get("active_rules_sha256")
+    if not rules_sha256:
+        raise ValueError("Project has no selected rule file; use select-rules first")
     from fairmorph_engine.core.pipeline_run import execute_pipeline_run
 
-    return execute_pipeline_run(project, pipeline_sha256, emit)
+    return execute_pipeline_run(project, rules_sha256, emit)
 
 
 def select_project_rules(project: Path, rules_sha256: str) -> dict:
@@ -45,7 +45,7 @@ def select_project_rules(project: Path, rules_sha256: str) -> dict:
         require_confirmation(project, rules_sha256)
     resolve_resources(project, config)
     path, descriptor = _project_descriptor(project)
-    descriptor["active_pipeline_sha256"] = pipeline_sha256
+    descriptor["active_rules_sha256"] = rules_sha256
     temporary = path.with_name(f".project.{uuid.uuid4().hex}.tmp")
     try:
         temporary.write_text(
