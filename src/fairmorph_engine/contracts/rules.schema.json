@@ -142,6 +142,20 @@
               "type": "object",
               "additionalProperties": {"type": "string", "minLength": 1}
             },
+            "conversions": {
+              "description": "Source tokens that stand for a value, keyed by the token (e.g. the empty cell read as 0). A converted token is not a missing-value token; each converted cell is a recorded change.",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["value", "meaning"],
+                "properties": {
+                  "value": {"type": "number"},
+                  "meaning": {"type": "string", "minLength": 1}
+                }
+              }
+            },
             "basis": {"type": "string", "minLength": 1},
             "suggestion": {
               "type": "object",

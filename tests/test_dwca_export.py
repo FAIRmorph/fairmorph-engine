@@ -57,17 +57,20 @@ def _field(name, **extra):
     }
 
 
-def _rules(events_id, counts_id, mappings=MAPPING):
+FIELDS = [
+    _field("adults", constraints={"minimum": 0, "maximum": 2}),
+    _field("juveniles", constraints={"minimum": 0}),
+]
+
+
+def _rules(events_id, counts_id, mappings=MAPPING, fields=FIELDS):
     rules = {
         "schema_version": "fairmorph.rules/1",
         "resources": {
             "events": {"resource_id": events_id, "format": "csv"},
             "counts": {"resource_id": counts_id, "format": "csv"},
         },
-        "fields": [
-            _field("adults", constraints={"minimum": 0, "maximum": 2}),
-            _field("juveniles", constraints={"minimum": 0}),
-        ],
+        "fields": json.loads(json.dumps(fields)),
         "steps": [
             {
                 "id": "events",
@@ -161,7 +164,9 @@ def _metadata(project, **document):
     return sha
 
 
-def _project(tmp_path, mappings=MAPPING, counts="event_id,adults,juveniles\nE1,3,0\nE2,2,\n"):
+def _project(
+    tmp_path, mappings=MAPPING, counts="event_id,adults,juveniles\nE1,3,0\nE2,2,\n", fields=FIELDS
+):
     project = tmp_path / "project"
     initialize_project(project)
     events = tmp_path / "events.csv"
@@ -170,7 +175,7 @@ def _project(tmp_path, mappings=MAPPING, counts="event_id,adults,juveniles\nE1,3
     counts_file.write_text(counts, "utf-8")
     events_id = import_resource(project, events, "events")["resource_id"]
     counts_id = import_resource(project, counts_file, "counts")["resource_id"]
-    config = _rules(events_id, counts_id, mappings)
+    config = _rules(events_id, counts_id, mappings, fields)
     sha = register_rules(project, config)["rules_sha256"]
     confirm(project, sha, "curator")
     select_project_rules(project, sha)
@@ -331,3 +336,137 @@ def test_cli_export_dwca_and_show_run(tmp_path):
     assert [item["profile_id"] for item in exports] == ["darwin-core-archive"]
     handshake = json.loads(runner.invoke(app, ["handshake"]).output)["data"]["commands"]
     assert {"export-dwca", "show-run"} <= set(handshake)
+
+
+def _meaning(name, zero_meaning, **fairmorph):
+    field = next(f for f in FIELDS if f["name"] == name)
+    return {**field, "fairmorph": {**field["fairmorph"], "zero_meaning": zero_meaning, **fairmorph}}
+
+
+def test_occurrence_status_comes_from_the_confirmed_meaning_of_zero(tmp_path):
+    fields = [_meaning("adults", "measured_value"), _meaning("juveniles", "absence")]
+    counts = "event_id,adults,juveniles\nE1,3,0\nE2,2,4\n"
+    project, run_id, _ = _project(tmp_path, counts=counts, fields=fields)
+    origins = json.loads((project / "runs" / run_id / "audit" / "summary.json").read_text("utf-8"))[
+        "column_origins"
+    ]
+    assert origins["occurrences"]["count"] == {
+        "source_by": "stage",
+        "sources": {"adults": "counts/adults", "juveniles": "counts/juveniles"},
+    }
+    assert origins["occurrences"]["event_id"] == {"source": "counts/event_id"}
+    assert origins["occurrences"]["occurrence_id"] is None
+    _metadata(project, creators=[PERSON], contacts=[PERSON])
+    result = export_dwca(project, run_id, lambda *_a, **_k: None)
+    members = _archive(result)
+    # Only values from the field whose confirmed meaning of zero is absence get a status.
+    assert _rows(members["occurrence.csv"]) == [
+        ["id", "individualCount", "lifeStage", "occurrenceID", "occurrenceStatus"],
+        ["E1", "3", "adults", "E1-adults", ""],
+        ["E1", "0", "juveniles", "E1-juveniles", "absent"],
+        ["E2", "2", "adults", "E2-adults", ""],
+        ["E2", "4", "juveniles", "E2-juveniles", "present"],
+    ]
+    assert result["derived_terms"] == [
+        {
+            "row_type": "Occurrence",
+            "column": "count",
+            "term": "occurrenceStatus",
+            "from_term": "individualCount",
+            "fields": ["counts/juveniles"],
+            "other_fields": ["counts/adults"],
+            "absent": 1,
+            "present": 1,
+            "not_set": 2,
+        }
+    ]
+    methods = " ".join(etree.fromstring(members["eml.xml"]).xpath("//methods//para/text()"))
+    assert "occurrenceStatus is set from individualCount for values from counts/juveniles" in (
+        methods
+    )
+    assert "Values from counts/adults have no occurrenceStatus" in methods
+
+
+def test_no_status_without_a_confirmed_absence_meaning(tmp_path):
+    project, run_id, _ = _project(tmp_path)
+    _metadata(project, creators=[PERSON], contacts=[PERSON])
+    result = export_dwca(project, run_id, lambda *_a, **_k: None)
+    header = _rows(_archive(result)["occurrence.csv"])[0]
+    assert "occurrenceStatus" not in header
+    assert result["derived_terms"][0]["absent"] == 0
+    assert result["derived_terms"][0]["other_fields"] == ["counts/adults", "counts/juveniles"]
+
+
+def test_changed_empty_cell_answer_gives_a_new_audited_run(tmp_path):
+    """Changing the empty-cell answer converts exactly those cells; the first RUN stays."""
+    from fairmorph_engine.core.field_commands import revise_field
+    from fairmorph_engine.core.project_execution import execute_project_run
+    from fairmorph_engine.core.run_view import list_runs
+
+    fields = [_meaning("adults", "absence"), _meaning("juveniles", "absence")]
+    project, first, config = _project(tmp_path, fields=fields)
+    first_files = {
+        path.relative_to(project / "runs" / first): path.read_bytes()
+        for path in (project / "runs" / first).rglob("*")
+        if path.is_file()
+    }
+    old_sha = json.loads((project / "project.json").read_text("utf-8"))["active_rules_sha256"]
+    answer = _meaning(
+        "juveniles", "absence", conversions={"": {"value": 0, "meaning": "No juveniles present"}}
+    )
+    answer["missingValues"] = []
+    revised = revise_field(project, old_sha, answer)
+    assert revised["field"]["confirmation"] is None
+    confirm(project, revised["rules_sha256"], "curator", ["counts/juveniles"])
+    select_project_rules(project, revised["rules_sha256"])
+    second = execute_project_run(project)["run_id"]
+
+    view = show_run(project, second)
+    changed = [entry for entry in view["entries"] if entry["kind"] == "changed"]
+    assert [(e["source_row"], e["source_column"], e["rule"]) for e in changed] == [
+        (3, "juveniles", "field:counts/juveniles")
+    ]
+    assert (changed[0]["before"], changed[0]["after"]) == (
+        {"type": "string", "value": ""},
+        {"type": "integer", "value": 0},
+    )
+    assert changed[0]["rule_revision"] == revised["field"]["revision"]
+    juveniles = next(f for f in view["fields"] if f["key"] == "counts/juveniles")
+    assert (juveniles["changed"], juveniles["missing"], juveniles["zeros"]) == (1, 0, 1)
+
+    _metadata(project, creators=[PERSON], contacts=[PERSON])
+    members = _archive(export_dwca(project, second, lambda *_a, **_k: None))
+    assert ["E2", "0", "juveniles", "E2-juveniles", "absent"] in _rows(members["occurrence.csv"])
+    methods = " ".join(etree.fromstring(members["eml.xml"]).xpath("//methods//para/text()"))
+    assert 'a cell holding "" is read as 0 (No juveniles present)' in methods
+    assert "1 were changed by the conversion" in methods
+
+    # The first RUN is unchanged, still verifies, and keeps its earlier answer.
+    assert show_run(project, first)["verified"] is True
+    assert {
+        path.relative_to(project / "runs" / first): path.read_bytes()
+        for path in (project / "runs" / first).rglob("*")
+        if path.is_file()
+    } == first_files
+    runs = list_runs(project)["runs"]
+    assert [run["run_id"] for run in runs] == [first, second]
+    assert [run["rules_sha256"] for run in runs] == [old_sha, revised["rules_sha256"]]
+    revisions = [next(f for f in run["fields"] if f["key"] == "counts/juveniles") for run in runs]
+    assert revisions[0]["revision"] != revisions[1]["revision"]
+    assert revisions[1]["revision"] == revised["field"]["revision"]
+    assert [(r["changed"], r["missing"]) for r in revisions] == [(0, 1), (1, 0)]
+    assert runs[0]["rule_set_revision"] == runs[1]["rule_set_revision"]
+    assert all(run["intact"] for run in runs)
+
+
+def test_list_runs_reports_a_damaged_run_without_failing(tmp_path):
+    from fairmorph_engine.core.run_view import list_runs
+
+    project, run_id, _ = _project(tmp_path)
+    (project / "runs" / run_id / "audit" / "summary.json").write_text("{}", "utf-8")
+    runs = list_runs(project)["runs"]
+    assert runs[0]["intact"] is False
+    assert "summary.json" in runs[0]["problem"]
+    response = CliRunner().invoke(app, ["list-runs", "--project", str(project)])
+    assert response.exit_code == 0, response.stdout
+    assert json.loads(response.stdout)["data"]["runs"][0]["run_id"] == run_id

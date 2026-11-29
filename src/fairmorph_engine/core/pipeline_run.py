@@ -5,7 +5,8 @@ executes the declarative steps and publishes outputs and audit atomically:
 
 - ``audit/values.parquet``: every changed value, rejected value and finding with
   its source location (spec 2.11, 5.4);
-- ``audit/summary.json``: counts per field and per step, the published outputs.
+- ``audit/summary.json``: counts per field and per step, the published outputs and,
+  per output column, the source column its values come from (``column_origins``).
 """
 
 import json
@@ -126,10 +127,11 @@ def _evaluate(project, sha, config, approval):
     tables = execute_pipeline({"steps": config["steps"]}, frames, on_step=audit.observe)
     clean = {name: strip_lineage(frame) for name, frame in tables.items()}
     values = values_frame(field_entries + audit.entries)
-    return clean, pins, values, field_summaries, audit.steps
+    origins = audit.column_origins(tables, config["outputs"])
+    return clean, pins, values, field_summaries, audit.steps, origins
 
 
-def _summary(sha, approval, pins, field_summaries, steps, values, metrics):
+def _summary(sha, approval, pins, field_summaries, steps, values, metrics, origins):
     counts = {summary["key"]: summary for summary in field_summaries}
     fields = [
         {
@@ -153,6 +155,7 @@ def _summary(sha, approval, pins, field_summaries, steps, values, metrics):
         "fields": fields,
         "steps": steps,
         "outputs": metrics,
+        "column_origins": origins,
         "counts": {kind: kinds.get(kind, 0) for kind in ("changed", "rejected", "finding")},
     }
 
@@ -160,7 +163,9 @@ def _summary(sha, approval, pins, field_summaries, steps, values, metrics):
 def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
     config = load_pipeline(project, sha)
     approval = rule_files.require_approval(project, sha, config)
-    tables, pins, values, field_summaries, steps = _evaluate(project, sha, config, approval)
+    tables, pins, values, field_summaries, steps, origins = _evaluate(
+        project, sha, config, approval
+    )
     started = datetime.now(UTC).isoformat()
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:12]
     staging = project / "runs" / f".pending-{run_id}"
@@ -175,7 +180,7 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             frame.write_parquet(staging / "outputs" / f"{name}.parquet")
             metrics.append({"name": name, "rows": frame.height, "columns": frame.columns})
         values.write_parquet(staging / "audit" / "values.parquet")
-        summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics)
+        summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics, origins)
         _write_json(staging / "audit" / "summary.json", summary)
         snapshot = {
             "schema_version": INPUTS_VERSION,
@@ -292,7 +297,9 @@ def verify_pipeline_run(project, run_dir, manifest):
     if not isinstance(approval, dict):
         raise ValueError("RUN input snapshot lacks its approval record")
     _verify_approval(project, sha, config, approval)
-    tables, pins, values, field_summaries, steps = _evaluate(project, sha, config, approval)
+    tables, pins, values, field_summaries, steps, origins = _evaluate(
+        project, sha, config, approval
+    )
     expected_snapshot = {
         "schema_version": INPUTS_VERSION,
         "configuration_sha256": sha,
@@ -322,7 +329,7 @@ def verify_pipeline_run(project, run_dir, manifest):
         {"name": name, "rows": frame.height, "columns": frame.columns}
         for name, frame in reconstructed.items()
     ]
-    summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics)
+    summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics, origins)
     saved_summary = json.loads((run_dir / "audit" / "summary.json").read_text(encoding="utf-8"))
     if saved_summary != json.loads(json.dumps(summary)):
         raise ValueError("RUN audit summary mismatch")

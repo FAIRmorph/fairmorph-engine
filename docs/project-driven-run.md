@@ -36,9 +36,9 @@ For each completed RUN/2 the Engine records:
 - `runs/<run-id>/inputs.snapshot.json`: pinned source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision; `configuration.snapshot.json`: the rule file.
 - `runs/<run-id>/outputs/*.parquet`: named output tables.
 - `runs/<run-id>/audit/values.parquet`: every changed value, rejected value and finding with source object, source row and source column.
-- `runs/<run-id>/audit/summary.json`: counts per field and per step, the published outputs.
+- `runs/<run-id>/audit/summary.json`: counts per field and per step, the published outputs and the source column of each output column.
 
-A new RUN never changes an earlier one: after a changed answer, the earlier RUN and its audit stay as they were.
+A new RUN never changes an earlier one: after a changed answer, the earlier RUN and its audit stay as they were. `list-runs` shows every RUN with the rule file and the field revisions it used.
 
 ## 3. Answer the questions about a field
 
@@ -47,6 +47,8 @@ A prepared rule file can name a field whose definition is still open (`fairmorph
 1. `inspect-field --rules-sha256 RULES --field counts/pup_count` reports what the source column holds: number of cells, empty cells, cells holding zero and sample values. It offers no suggested answer.
 2. Write the answer as a field definition – type, limits, missing-value tokens and their meaning, what is counted and what zero means – to a JSON file and call `revise-field --rules-sha256 RULES --definition FILE`. The Engine writes a new rule file with `parent_sha256 = RULES` and returns its SHA-256. The earlier rule file is unchanged.
 3. Confirm the changed field with `confirm-rules --rules-sha256 NEW --confirmed-by NAME --field counts/pup_count`, select the new rule file with `select-rules` and run.
+
+An empty cell is missing by default (`missingValues: [""]`). If the answer is that an empty cell stands for a value – for example "no pups present", read as `0` – the definition leaves `""` out of `missingValues` and names it in `fairmorph.conversions`: `{"": {"value": 0, "meaning": "No pups present"}}`. The next RUN converts exactly those cells and records each one in the audit with file, row and column, empty before and `0` after.
 
 Changing the answer again repeats steps 2 and 3. Each answer is a separate field revision; every RUN records the rule file and the confirmations it used.
 

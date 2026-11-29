@@ -86,6 +86,16 @@ def validate_rules(config: dict) -> None:
         missing = field.get("missingValues", [""])
         if set(extension.get("missing_meanings", {})) - set(missing):
             raise ValueError(f"Field {key}: a missing-value meaning has no missing-value token")
+        conversions = extension.get("conversions", {})
+        if conversions:
+            if field["type"] not in ("integer", "number"):
+                raise ValueError(f"Field {key}: conversions are supported for number fields")
+            if set(conversions) & set(missing):
+                raise ValueError(f"Field {key}: a token is both missing and converted")
+            for token, conversion in conversions.items():
+                value = conversion["value"]
+                if field["type"] == "integer" and not isinstance(value, int):
+                    raise ValueError(f"Field {key}: token {token!r} converts to a non-integer")
     for step in config["steps"]:
         unknown = set(step["uses"]) - keys
         if unknown:

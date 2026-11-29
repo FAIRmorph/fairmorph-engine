@@ -294,6 +294,19 @@ def show_run_command(
         _fail(error)
 
 
+@app.command(name="list-runs")
+def list_runs_command(project: Annotated[Path, typer.Option("--project")]) -> None:
+    """List the project's RUNs with the rule file and answer revisions each relied on."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.run_view import list_runs
+
+    try:
+        emit_event("result", status="success", data=list_runs(project))
+    except (ValueError, RuntimeError, OSError, KeyError, ImportError, ValidationError) as error:
+        _fail(error)
+
+
 @app.command(name="export-dwca")
 def export_dwca_command(
     project: Annotated[Path, typer.Option("--project")],
@@ -388,6 +401,7 @@ def handshake() -> None:
                 "revise-field",
                 "run",
                 "show-run",
+                "list-runs",
                 "export-package",
                 "export-dwca",
                 "verify-project",
