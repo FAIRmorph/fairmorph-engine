@@ -33,7 +33,7 @@ fairmorph-engine --help
 fairmorph-engine handshake
 ```
 
-Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write and confirm a rule file, run and verify a RUN and export a Data Package. Virtual environments, development install and platform notes: **[installation](INSTALL.md)**.
+Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write and confirm a rule file, run and verify a RUN and export a Data Package. Virtual environments, the locked, tested set of dependencies (`requirements/`), development install and platform notes: **[installation](INSTALL.md)**.
 
 ## Documentation
 

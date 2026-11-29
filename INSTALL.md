@@ -26,22 +26,39 @@ Activate the virtual environment:
 - **Linux/macOS (Bash):** `source .venv/bin/activate`
 - **Windows (PowerShell):** `.venv\Scripts\Activate.ps1`
 
-Then install the package:
+Then install the locked dependencies and the package:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install --require-hashes --only-binary=:all: -r requirements/dev.txt
+python -m pip install --no-deps -e .
 fairmorph-engine --help
 fairmorph-engine handshake
 ```
 
-Use `python -m pip install -e .` if you do not need development/testing dependencies. If a console script is not on your PATH, confirm that you activated the environment and installed the package in that same Python interpreter.
+Use `requirements/runtime.txt` instead of `requirements/dev.txt` if you do not need development and testing dependencies. If a console script is not on your PATH, confirm that you activated the environment and installed the package in that same Python interpreter.
+
+## Locked dependencies
+
+`requirements/runtime.txt` and `requirements/dev.txt` pin every package with the SHA-256 of every published file, for every Python version the Engine supports on Linux, Windows and macOS. Engine CI, the Engine release, the Workbench and the Validations install only from them, so a pinned Engine commit also pins its dependencies. `--require-hashes` refuses any file whose checksum differs; `--only-binary=:all:` installs published wheels only and never builds a package from source.
+
+The locks are written by `scripts/lock.py` from `pyproject.toml` (it needs the `dev` extra, which includes `uv`):
+
+```bash
+python scripts/lock.py            # after changing pyproject.toml; other pins stay
+python scripts/lock.py --upgrade  # move every package to its latest release
+python scripts/lock.py --check    # what CI runs: fail if the locks are out of date
+```
+
+Dependencies change only through a pull request that updates the locks and passes CI.
+
+`pip install -e .` without a lock still works and resolves the ranges in `pyproject.toml` to the newest releases; results are then not tied to a tested set of dependencies.
 
 ## Verify the installation
 
 ```bash
 python -m pytest
-python -m ruff check src tests
-python -m ruff format --check src tests
+python -m ruff check src tests scripts
+python -m ruff format --check src tests scripts
 ```
 
 The ordinary pytest suite is configured under `tests/`. Additional reference examples can have their own test procedures. Passing tests verifies technical behavior, **not scientific approval of an external dataset**.
