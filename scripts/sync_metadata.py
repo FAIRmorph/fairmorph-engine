@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Copy project metadata from pyproject.toml into CITATION.cff,
-codemeta.json and src/fairmorph_engine/__init__.py.
+"""Copy project metadata from pyproject.toml into CITATION.cff and codemeta.json.
+
+The Engine reads its version from the package metadata at run time, so
+src/fairmorph_engine/__init__.py is not written.
 
 Standard library only (Python 3.11+).
 """
@@ -86,23 +88,7 @@ def main() -> None:
 
     print(f"Synchronising metadata for {name} v{version}...")
 
-    # 1. src/fairmorph_engine/__init__.py (__version__)
-    init_path = root / "src" / "fairmorph_engine" / "__init__.py"
-    if init_path.exists():
-        init_content = init_path.read_text(encoding="utf-8")
-        if re.search(r"^__version__\s*=", init_content, flags=re.MULTILINE):
-            init_content = re.sub(
-                r'^__version__\s*=\s*["\'][^"\']+["\']',
-                f'__version__ = "{version}"',
-                init_content,
-                flags=re.MULTILINE,
-            )
-        else:
-            init_content = f'__version__ = "{version}"\n' + init_content
-        init_path.write_text(init_content, encoding="utf-8")
-        print("  ✓ src/fairmorph_engine/__init__.py")
-
-    # 2. citation.cff
+    # 1. CITATION.cff
     cff_path = root / "CITATION.cff"
     if cff_path.exists():
         cff = cff_path.read_text(encoding="utf-8")
@@ -153,7 +139,7 @@ def main() -> None:
         cff_path.write_text(cff, encoding="utf-8")
         print("  ✓ citation.cff")
 
-    # 3. codemeta.json
+    # 2. codemeta.json
     codemeta_path = root / "codemeta.json"
     if codemeta_path.exists():
         codemeta = json.loads(codemeta_path.read_text(encoding="utf-8"))
