@@ -20,8 +20,8 @@ The standard pytest suite is configured under `tests/`. The [repository's curren
 
 1. **Create a project:** `init-project --project PATH`. Select a new path; existing source/project state should not be overwritten.
 2. **Import original files:** `import-resource --project PATH --source FILE --role ROLE`. Record the real `resource_id` and SHA-256; technical import does not imply semantic approval.
-3. **Declare a pipeline:** register it and select its revision. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
-4. **Execute:** `run-pipeline`, using actual approved/current revision identities where required. Capture the new `run_id`.
+3. **Write and confirm a rule file:** register it, confirm it and select its revision. Follow [user guide](USER-GUIDE.md) or [project-driven RUN](project-driven-run.md).
+4. **Execute:** `run`; it stops with `approval_required` while a needed decision is unconfirmed. Capture the new `run_id`.
 5. **Verify:** `verify-project --project PATH`. Check the returned result and the immutable `runs/<run-id>/manifest.json`.
 6. **Export if appropriate:** `export-package` creates a Data Package from the output tables of a verified RUN. Publication-specific adapters require their own complete, validated plans and metadata.
 
@@ -49,7 +49,7 @@ Reconciliation checks completed RUN directories and can repair missing catalog r
 - No production-grade cross-process lock, multiwriter transaction model, or guaranteed fsync-level power-loss durability.
 - No stable pre-1.0 migration compatibility contract for arbitrary older PoC project directories.
 - Not every media, geographic, domain Entity type or publication workflow is implemented.
-- Sparse changed-value audits are **not** exhaustive lineage tables for every unchanged cell.
+- The value audit lists changed, rejected and out-of-limit values only; unchanged values are reproducible from the pinned originals and the rule file.
 - Verification checks are not a substitute for a scientist's review or publishing authority.
 
 ## Reproduce independent real-data checks

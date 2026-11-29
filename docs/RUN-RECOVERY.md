@@ -22,7 +22,7 @@ recovery to stop without accepting the corrupted RUN. Incomplete
 multi-store transaction. No cross-process writer lock or power-loss durability
 guarantee is implemented. A crash during reconciliation can require running
 the command again. The operation must not run concurrently with import,
-pipeline execution, export, or another recovery process. The final acceptance
+RUN execution, export, or another recovery process. The final acceptance
 must include fault-injection testing at publication boundaries.
 
 ## Fault-injection acceptance matrix

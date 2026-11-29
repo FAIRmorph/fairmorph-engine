@@ -11,8 +11,9 @@ from fairmorph_engine.core.entity_projection import confirm_projection
 from fairmorph_engine.core.export import verified_run, verify_project
 from fairmorph_engine.core.pipeline_run import register_pipeline
 from fairmorph_engine.core.project import import_resource, initialize_project
-from fairmorph_engine.core.project_execution import execute_project_run, select_project_pipeline
+from fairmorph_engine.core.project_execution import execute_project_run, select_project_rules
 from fairmorph_engine.core.registry import define_field, review_field
+from tests.rules_helper import as_rules, register_confirmed
 
 
 def _setup(tmp_path, *, duplicate_events=False, confirm_fields=True):
@@ -125,9 +126,9 @@ def _config(project, resource_id, pins, *, event_only=False):
 
 def test_entity_vertical_slice_pins_fields_and_verifies_run(tmp_path):
     project, resource_id, pins = _setup(tmp_path)
-    sha = register_pipeline(project, _config(project, resource_id, pins))["pipeline_sha256"]
+    sha = register_confirmed(project, _config(project, resource_id, pins))
     with pytest.raises(ValueError, match="confirmation"):
-        select_project_pipeline(project, sha)
+        select_project_rules(project, sha)
     confirmation = confirm_projection(project, sha, "responsible-user")
     assert confirmation["confirmed_by"] == "responsible-user"
     assert len(confirmation["evidence"]["field_definitions"]) == 6
@@ -138,7 +139,7 @@ def test_entity_vertical_slice_pins_fields_and_verifies_run(tmp_path):
         ).fetchone() == ("responsible-user",)
     with pytest.raises(ValueError, match="already confirmed"):
         confirm_projection(project, sha, "responsible-user")
-    select_project_pipeline(project, sha)
+    select_project_rules(project, sha)
     manifest = execute_project_run(project)
     run_dir, _ = verified_run(project, manifest["run_id"])
     assert pl.read_parquet(run_dir / "outputs" / "samplingevent.parquet").height == 2
@@ -150,19 +151,17 @@ def test_entity_vertical_slice_pins_fields_and_verifies_run(tmp_path):
     assert snapshot["projection_confirmation"]["confirmed_by"] == "responsible-user"
     assert snapshot["projection_confirmation"]["evidence_sha256"] == confirmation["evidence_sha256"]
     # Projection only renames explicitly bound values: no per-cell copies are audited.
-    audit = json.loads((run_dir / "audit" / "pipeline.json").read_text(encoding="utf-8"))
-    assert audit["value_change_count"] == 0
-    assert not (run_dir / "audit" / "value_changes.parquet").exists()
+    audit = json.loads((run_dir / "audit" / "summary.json").read_text(encoding="utf-8"))
+    assert audit["counts"]["changed"] == 0
+    assert pl.read_parquet(run_dir / "audit" / "values.parquet").height == 0
     assert verify_project(project)["completed_runs"] == 1
 
 
 def test_event_only_run_does_not_require_occurrence(tmp_path):
     project, resource_id, pins = _setup(tmp_path)
-    sha = register_pipeline(project, _config(project, resource_id, pins, event_only=True))[
-        "pipeline_sha256"
-    ]
+    sha = register_confirmed(project, _config(project, resource_id, pins, event_only=True))
     confirm_projection(project, sha, "responsible-user")
-    select_project_pipeline(project, sha)
+    select_project_rules(project, sha)
     manifest = execute_project_run(project)
     run_dir, _ = verified_run(project, manifest["run_id"])
     assert (run_dir / "outputs" / "samplingevent.parquet").is_file()
@@ -171,7 +170,7 @@ def test_event_only_run_does_not_require_occurrence(tmp_path):
 
 def test_unconfirmed_field_blocks_projection(tmp_path):
     project, resource_id, pins = _setup(tmp_path, confirm_fields=False)
-    sha = register_pipeline(project, _config(project, resource_id, pins))["pipeline_sha256"]
+    sha = register_confirmed(project, _config(project, resource_id, pins))
     with pytest.raises(ValueError, match="SourceFieldDefinition requires"):
         confirm_projection(project, sha, "responsible-user")
 
@@ -179,16 +178,16 @@ def test_unconfirmed_field_blocks_projection(tmp_path):
 def test_incorrect_field_revision_pin_blocks_confirmation(tmp_path):
     project, resource_id, pins = _setup(tmp_path)
     pins["event"]["definition_sha256"] = "0" * 64
-    sha = register_pipeline(project, _config(project, resource_id, pins))["pipeline_sha256"]
+    sha = register_confirmed(project, _config(project, resource_id, pins))
     with pytest.raises(ValueError, match="identity or hash"):
         confirm_projection(project, sha, "responsible-user")
 
 
 def test_duplicate_sampling_event_rejected_before_run(tmp_path):
     project, resource_id, pins = _setup(tmp_path, duplicate_events=True)
-    sha = register_pipeline(project, _config(project, resource_id, pins))["pipeline_sha256"]
+    sha = register_confirmed(project, _config(project, resource_id, pins))
     confirm_projection(project, sha, "responsible-user")
-    select_project_pipeline(project, sha)
+    select_project_rules(project, sha)
     with pytest.raises(ValueError, match="SamplingEvent entity_id"):
         execute_project_run(project)
     assert not list((project / "runs").iterdir())
@@ -199,4 +198,4 @@ def test_incomplete_field_mapping_rejected(tmp_path):
     config = _config(project, resource_id, pins)
     del config["entities"]["SamplingEvent"]["fields"]["entity_id"]["source_definitions"]
     with pytest.raises(ValueError, match="explicit field contract"):
-        register_pipeline(project, config)
+        register_pipeline(project, as_rules(config))

@@ -21,25 +21,26 @@ Unchanged CSV / Parquet input files
         Project-selected RUN/2 (immutable published artifacts)
          |            |               |
    Named Parquet  Rule/count audit   Input/config/decision snapshots
-   outputs        + sparse changes   + checksummed manifest
+   outputs        + value audit      + checksummed manifest
               |
       Verification/reconstruction
               |
       Independent target-specific export prototypes
 ```
 
-There is one RUN path: a registered pipeline produces named tables (and approved entity projections), `audit/pipeline.json` and, when derived values change, `audit/value_changes.parquet`.
+There is one RUN path: a registered and confirmed rule file produces named tables (and approved entity projections), `audit/values.parquet` and `audit/summary.json`.
 
 ## 2. Responsibilities
 
 | Component | Responsibility |
 | --- | --- |
-| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned pipeline |
+| `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned rule file |
 | `core.registry`, `core.entity_projection` | Append-only SourceFieldDefinition revisions, user confirmations, explicit SamplingEvent and optional Occurrence/MeasurementOrFact projection |
 | `core.schema_registry`, `core.domain_profiles` | Immutable, locally approved schema ID + SemVer + SHA pins; eight domain schema drafts and envelope; validate three live entity types |
 | `core.metadata_revisions` | Explicitly curated, user-approved metadata-envelope revisions and historical snapshots, separate from observation Parquet |
 | `core.relation_assertions` | Four event/occurrence/measurement relations, append-only assert/replace/retract, current view, historical RUN snapshot; type/cardinality/cycle checks |
-| `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators, per-step row summaries, changed-value audit, immutable published RUN/2 and replay verification |
+| `core.rules`, `core.field_values` | Rule files, field, rule set and file revisions, append-only confirmations; typed reading of confirmed fields with rejections and limit findings |
+| `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN/2 and replay verification |
 | `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
 | `core.publication_*`, `core.eml_compiler` | Independently controlled EML / Darwin Core adapter primitives; not complete generalized publication lifecycle |
 | Workbench / website | Separate frontend and product surfaces; the CS-PHOC automated test does **not** exercise the Workbench |
@@ -53,7 +54,7 @@ There is one RUN path: a registered pipeline produces named tables (and approved
   objects/sha256/ab/<sha256>              # immutable original object
   imports/<import_id>/manifest.json
   packages/<package_id>/virtual-descriptor.json
-  configurations/pipelines/<sha256>.json
+  configurations/rules/<sha256>.json
   registry/schemas/<sha256>.json          # exact local schema bytes
   runs/<run_id>/
     manifest.json
@@ -63,8 +64,8 @@ There is one RUN path: a registered pipeline produces named tables (and approved
     outputs/samplingevent.parquet        # when explicitly projected
     outputs/occurrence.parquet           # optional
     outputs/measurementorfact.parquet    # optional
-    audit/pipeline.json
-    audit/value_changes.parquet          # ONLY if comparable values changed
+    audit/values.parquet                 # changed, rejected and out-of-limit values
+    audit/summary.json                   # counts per field and step
     reports/quality.json
   exports/<export_id>/                    # separate versioned adapter outputs
 ```
@@ -80,9 +81,9 @@ There is one RUN path: a registered pipeline produces named tables (and approved
 
 ## 5. Audit, integrity and operations
 
-The generic DAG retains deterministic, declarative transformations and hashes the inputs/config/output artifacts. `audit/pipeline.json` records each step and input/output cardinalities. Only **actual value differences with a defined comparison baseline** go to `audit/value_changes.parquet` (zero-to-zero or unchanged fields produce no row). Joins/unpivot/derived compound fields remain reconstructible from pinned inputs and versioned DAG, but **no guarantee of a saved physical source-cell entry for every value** is made.
+A RUN applies the confirmed field definitions to the original cells (type, missing values, limits) and then the declarative steps; it hashes the inputs, configuration and output artifacts. `audit/values.parquet` records every changed value, every value that could not be converted to its field type and every value outside a confirmed limit, each with source object, source row and source column. Each table carries the source row of every record (`__fm_row__<resource>` columns, removed from outputs), so a value changed after a join or wide-to-long step is still located in the original file. Values passed through unchanged get no entry. A value derived from several columns has no single source value and is counted, not listed. `audit/summary.json` counts per field and per step.
 
-RUN creation uses staging and publication, and `verify-project` replays the generic DAG and validates its output, sparse audit, profile/relation/metadata snapshots and manifests. SQLite and `project.json` do not share a single atomic commit; `reconcile-runs` is an explicit index recovery mechanism, **not** a substitute for tested full-power-loss recovery or backup/restore. SHA-256 detects modified bytes; it is not an authenticated signature or publication approval.
+RUN creation uses staging and publication, and `verify-project` replays the generic DAG and validates its output, value audit, confirmations, profile/relation/metadata snapshots and manifests. SQLite and `project.json` do not share a single atomic commit; `reconcile-runs` is an explicit index recovery mechanism, **not** a substitute for tested full-power-loss recovery or backup/restore. SHA-256 detects modified bytes; it is not an authenticated signature or publication approval.
 
 ## 6. Validated coverage and remaining work
 

@@ -12,6 +12,7 @@ from fairmorph_engine.core.project_metadata import (
     show_dataset_metadata,
     stage_dataset_metadata,
 )
+from tests.rules_helper import register_confirmed
 
 
 def draft(project, title, parent=None):
@@ -140,11 +141,10 @@ def test_sqlite_revisions_and_approval_are_append_only(tmp_path):
 
 def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
     from fairmorph_engine.core.export import verify_project
-    from fairmorph_engine.core.pipeline_run import register_pipeline
     from fairmorph_engine.core.project import import_resource
     from fairmorph_engine.core.project_execution import (
         execute_project_run,
-        select_project_pipeline,
+        select_project_rules,
     )
 
     project = tmp_path / "project"
@@ -168,8 +168,8 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
         ],
         "outputs": ["selected"],
     }
-    sha = register_pipeline(project, pipeline)["pipeline_sha256"]
-    select_project_pipeline(project, sha)
+    sha = register_confirmed(project, pipeline)
+    select_project_rules(project, sha)
 
     first = execute_project_run(project)
     assert first["schema_version"] == "fairmorph.poc.run/2"

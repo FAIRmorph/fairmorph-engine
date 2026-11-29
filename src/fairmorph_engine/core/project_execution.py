@@ -1,6 +1,6 @@
 """Project-selected execution entry point; Data Package descriptors remain data-only.
 
-The project must explicitly pin one registered pipeline revision (SHA-256). Nothing
+The project must explicitly pin one registered rule file revision (SHA-256). Nothing
 is inferred from catalog ordering, and no caller-supplied runtime config is used.
 """
 
@@ -24,28 +24,28 @@ def _project_descriptor(project: Path) -> tuple[Path, dict]:
 
 
 def execute_project_run(project: Path, emit=lambda *_a, **_k: None) -> dict:
-    """Run only the explicitly selected project pipeline as an immutable RUN/2."""
+    """Run only the explicitly selected rule file as an immutable RUN/2."""
     _, descriptor = _project_descriptor(project)
-    pipeline_sha256 = descriptor.get("active_pipeline_sha256")
-    if not pipeline_sha256:
-        raise ValueError("Project has no selected pipeline; use select-pipeline first")
+    rules_sha256 = descriptor.get("active_rules_sha256")
+    if not rules_sha256:
+        raise ValueError("Project has no selected rule file; use select-rules first")
     from fairmorph_engine.core.pipeline_run import execute_pipeline_run
 
-    return execute_pipeline_run(project, pipeline_sha256, emit)
+    return execute_pipeline_run(project, rules_sha256, emit)
 
 
-def select_project_pipeline(project: Path, pipeline_sha256: str) -> dict:
-    """Select an immutable declarative DAG, without inferring catalog ordering."""
+def select_project_rules(project: Path, rules_sha256: str) -> dict:
+    """Select an immutable rule file, without inferring catalog ordering."""
     from fairmorph_engine.core.pipeline_run import load_pipeline, resolve_resources
 
-    config = load_pipeline(project, pipeline_sha256)
+    config = load_pipeline(project, rules_sha256)
     if "entities" in config:
         from fairmorph_engine.core.entity_projection import require_confirmation
 
-        require_confirmation(project, pipeline_sha256)
+        require_confirmation(project, rules_sha256)
     resolve_resources(project, config)
     path, descriptor = _project_descriptor(project)
-    descriptor["active_pipeline_sha256"] = pipeline_sha256
+    descriptor["active_rules_sha256"] = rules_sha256
     temporary = path.with_name(f".project.{uuid.uuid4().hex}.tmp")
     try:
         temporary.write_text(
@@ -54,4 +54,4 @@ def select_project_pipeline(project: Path, pipeline_sha256: str) -> dict:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
-    return {"project_id": descriptor["project_id"], "active_pipeline_sha256": pipeline_sha256}
+    return {"project_id": descriptor["project_id"], "active_rules_sha256": rules_sha256}

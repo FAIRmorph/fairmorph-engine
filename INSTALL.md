@@ -48,7 +48,7 @@ The ordinary pytest suite is configured under `tests/`. Additional reference exa
 
 ## Next: run a complete example
 
-Continue with the [worked CSV-to-RUN user guide](docs/USER-GUIDE.md). It supplies a small synthetic CSV, expected count values, a declarative pipeline, a verified RUN and a Data Package export. Keeping the worked example in one guide avoids conflicting copies of commands or test data.
+Continue with the [worked CSV-to-RUN user guide](docs/USER-GUIDE.md). It supplies a small synthetic CSV, expected count values, a rule file with field definitions, its confirmation, a verified RUN and a Data Package export. Keeping the worked example in one guide avoids conflicting copies of commands or test data.
 
 If you want only to initialize a project before proceeding, use:
 

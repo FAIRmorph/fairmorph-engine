@@ -22,9 +22,10 @@ from fairmorph_engine.core.metadata_revisions import (
 )
 from fairmorph_engine.core.pipeline_run import register_pipeline
 from fairmorph_engine.core.project import import_resource, initialize_project
-from fairmorph_engine.core.project_execution import execute_project_run, select_project_pipeline
+from fairmorph_engine.core.project_execution import execute_project_run, select_project_rules
 from fairmorph_engine.core.registry import define_field, review_field
 from fairmorph_engine.core.schema_registry import get_schema, register_schema
+from tests.rules_helper import as_rules, register_confirmed
 
 
 def _setup(tmp_path, *, install=True):
@@ -110,9 +111,9 @@ def _setup(tmp_path, *, install=True):
 
 
 def _confirmed(project, config):
-    sha = register_pipeline(project, config)["pipeline_sha256"]
+    sha = register_confirmed(project, config)
     confirm_projection(project, sha, "owner")
-    select_project_pipeline(project, sha)
+    select_project_rules(project, sha)
     return sha
 
 
@@ -129,7 +130,7 @@ def _provenance(*names):
 def test_semantic_projection_requires_profiles_without_legacy_fallback(tmp_path):
     project, config = _setup(tmp_path, install=False)
     with pytest.raises(ValueError, match="require explicit approved P0.5 profile bindings"):
-        register_pipeline(project, config)
+        register_pipeline(project, as_rules(config))
 
     config["profile_bindings"] = {
         "envelope": {
@@ -140,7 +141,7 @@ def test_semantic_projection_requires_profiles_without_legacy_fallback(tmp_path)
         "entities": {},
     }
     with pytest.raises(ValueError, match="cover every selected entity"):
-        register_pipeline(project, config)
+        register_pipeline(project, as_rules(config))
 
 
 def test_v012_profile_bundle_is_valid_and_is_installed_by_explicit_user(tmp_path):
@@ -227,7 +228,7 @@ def test_invalid_values_provenance_and_schema_pin_are_blocked(tmp_path):
     wrong = json.loads(json.dumps(config))
     wrong["profile_bindings"]["entities"]["SamplingEvent"]["schema_sha256"] = "0" * 64
     with pytest.raises(ValueError, match="SHA-256 pin"):
-        register_pipeline(project, wrong)
+        register_pipeline(project, as_rules(wrong))
     wrong = json.loads(json.dumps(config))
     wrong["entities"]["SamplingEvent"]["fields"]["unknown_flag"] = {
         **wrong["entities"]["SamplingEvent"]["fields"]["event_type"],

@@ -47,9 +47,9 @@
         "$ref": "#/$defs/object"
       }
     },
-    "active_pipeline_sha256": {
+    "active_rules_sha256": {
       "$ref": "#/$defs/sha256",
-      "description": "SHA-256 of configurations/pipelines/<sha256>.json; explicit selection"
+      "description": "SHA-256 of configurations/rules/<sha256>.json; explicit selection"
     }
   },
   "$defs": {
