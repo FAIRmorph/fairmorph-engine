@@ -9,7 +9,10 @@ The archive is derived from three confirmed inputs only:
 
 The EML ``methods`` section summarises how the data were processed: the RUN, the
 rule file, every confirmed field with its answer revision and counts, every step
-with its purpose, and the audit totals. The audit itself stays with the RUN.
+with its purpose, and the audit totals. The RUN step names the FAIRmorph Engine
+and its version as ``software``. Confirmations are given with revision and time;
+the confirming person is not named, because the archive is meant for publication.
+The audit itself stays with the RUN.
 
 ``eml.xml`` is validated against the EML 2.2.0 XML Schema and ``meta.xml``
 against the TDWG text metafile schema; both schemas ship with the Engine. The
@@ -39,6 +42,7 @@ DWC = "http://rs.tdwg.org/dwc/terms/"
 DWC_TEXT = "http://rs.tdwg.org/dwc/text/"
 EML_NS = "https://eml.ecoinformatics.org/eml-2.2.0"
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
+ENGINE_REPOSITORY = "https://github.com/fairmorph/fairmorph-engine"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _LICENSES = {
     "https://creativecommons.org/publicdomain/zero/1.0/legalcode": (
@@ -77,13 +81,29 @@ def _person(parent, tag: str, person: dict) -> None:
         user.set("directory", "https://orcid.org/")
 
 
-def _method_step(methods, title: str, paragraphs: list[str]) -> None:
+def _software(step, version: str) -> None:
+    """Name the FAIRmorph Engine that produced the RUN, with its version and licence."""
+    software = etree.SubElement(step, "software")
+    _text(software, "title", "FAIRmorph Engine")
+    creator = etree.SubElement(software, "creator")
+    _text(creator, "organizationName", "FAIRmorph project")
+    _text(creator, "onlineUrl", "https://fairmorph.org")
+    implementation = etree.SubElement(software, "implementation")
+    online = etree.SubElement(etree.SubElement(implementation, "distribution"), "online")
+    _text(online, "url", ENGINE_REPOSITORY).set("function", "information")
+    _text(software, "licenseURL", "https://www.apache.org/licenses/LICENSE-2.0")
+    _text(software, "version", version)
+
+
+def _method_step(methods, title: str, paragraphs: list[str], engine_version=None) -> None:
     step = etree.SubElement(methods, "methodStep")
     description = etree.SubElement(step, "description")
     section = etree.SubElement(description, "section")
     _text(section, "title", title)
     for paragraph in paragraphs:
         _text(section, "para", paragraph)
+    if engine_version is not None:
+        _software(step, engine_version)
 
 
 def _limits(field: dict) -> str:
@@ -210,8 +230,11 @@ def compile_eml(
     for person in metadata["contacts"]:
         _person(dataset, "contact", person)
     methods = etree.SubElement(dataset, "methods")
-    for title, paragraphs in methods_paragraphs(manifest, config, approval, summary):
-        _method_step(methods, title, paragraphs)
+    for index, (title, paragraphs) in enumerate(
+        methods_paragraphs(manifest, config, approval, summary)
+    ):
+        # The first step is the RUN; it names the Engine version that produced it.
+        _method_step(methods, title, paragraphs, manifest["engine_version"] if index == 0 else None)
     xml = etree.tostring(root, pretty_print=True, xml_declaration=True, encoding="UTF-8")
     etree.XMLSchema(etree.parse(str(EML_XSD))).assertValid(etree.fromstring(xml))
     return xml

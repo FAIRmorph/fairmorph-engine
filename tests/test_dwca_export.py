@@ -230,6 +230,11 @@ def test_archive_holds_mapped_tables_meta_xml_and_valid_eml(tmp_path):
     assert "Leave out stages without a recorded count." in methods
     assert "0 changed values, 0 rejected values and 1 findings" in methods
     assert "curator" not in members["eml.xml"].decode("utf-8")
+    software = eml.xpath("//methods/methodStep/software")
+    assert len(software) == 1
+    assert software[0].findtext("title") == "FAIRmorph Engine"
+    assert software[0].findtext("version") == "0.1.0"
+    assert software[0].findtext("licenseURL") == "https://www.apache.org/licenses/LICENSE-2.0"
 
     verified = verify_project(project)
     assert verified["exports"] == 1

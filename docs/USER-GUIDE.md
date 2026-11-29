@@ -216,7 +216,7 @@ The mapping belongs to the rule set revision, so the changed rule file needs a n
 fairmorph-engine export-dwca --project ./survey.fairmorph --run-id RUN_ID
 ```
 
-`exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, and describes each step by its purpose. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
+`exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, describes each step by its purpose and names the FAIRmorph Engine version as `software`. It does not name the person who confirmed a decision. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
 
 ## 5. Which workflow should I use?
 
