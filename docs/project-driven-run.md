@@ -60,6 +60,6 @@ The dataset metadata used for EML – title, creators, contacts, abstract, langu
 
 A `verified` status establishes the configured integrity checks: source identity, expected artifact hashes, confirmations and recorded configuration. It does **not** establish that the scientific interpretation is correct or authorized for publication.
 
-If a project was interrupted, use [RUN recovery](RUN-RECOVERY.md); do not delete immutable source objects or completed RUNs. For an independently checked real-data example—including an explicit explanation of which work was generic Engine code versus dataset-specific test export code—see [CS-PHOC independent validation](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md).
+If a project was interrupted, use [RUN recovery](RUN-RECOVERY.md); do not delete immutable source objects or completed RUNs. For an independently checked real-data example, in which the Engine's Darwin Core Archive is compared with the one the authors published, see [CS-PHOC independent validation](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md).
 
 The FAIRmorph Workbench is a separate application and is **not** a prerequisite for these CLI operations.

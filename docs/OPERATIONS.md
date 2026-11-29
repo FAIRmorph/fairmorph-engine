@@ -56,6 +56,6 @@ Reconciliation checks completed RUN directories and can repair missing catalog r
 
 For the original public CS-PHOC research dataset, use the separate [fairmorph-validations reproduction guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md).
 
-That external test pins the Engine version, imports original source bytes, verifies a generic RUN/2, registers **unreviewed** source-field drafts, and independently audits **dataset-specific** DwC-A, PANGAEA-preparation TSV and GeoJSON test files. Its test exporter is **outside** Engine core. The Workbench was not exercised. This is evidence of a bounded real-data technical test, not generic publication or biological approval.
+That external test pins the Engine revision and imports the original source bytes; the Engine's own commands produce the RUN and the Darwin Core Archive; the validation code only drives the CLI, recounts the original files and compares the archive with the one the authors published. Its decisions are confirmed under an automated test identity. The Workbench is not exercised. This is evidence of a bounded real-data technical test, not generic publication or biological approval.
 
 For source and package contracts see [data contracts](DATA-CONTRACTS.md), and for what this prototype implements see [framework scope](SCOPE-AND-DEVELOPMENT.md).

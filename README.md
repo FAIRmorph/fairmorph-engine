@@ -48,7 +48,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 
 ## Tested on real research data
 
-The separate [fairmorph-validations](https://github.com/FAIRmorph/fairmorph-validations) repository runs a pinned Engine version on a public Antarctic seal census (CS-PHOC) and checks the result independently against the original data. The verified RUN and the content audit pass; the test is fully reproducible.
+The separate [fairmorph-validations](https://github.com/FAIRmorph/fairmorph-validations) repository runs a pinned Engine version on a public Antarctic seal census (CS-PHOC) and checks the result independently. The test passes, every RUN verifies, and the test is fully reproducible.
 
 ## Where it fits
 
