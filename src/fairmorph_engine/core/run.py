@@ -1,4 +1,4 @@
-"""Project-pinned rule file to an immutable RUN/2 with a value-level audit.
+"""Project-pinned rule file to an immutable RUN with a value-level audit.
 
 A RUN reads the bound source objects, applies the confirmed field definitions,
 executes the declarative steps and publishes outputs and audit atomically:
@@ -23,9 +23,9 @@ from fairmorph_engine import __version__
 from fairmorph_engine.core import rules as rule_files
 from fairmorph_engine.core.change_audit import ChangeAudit, values_frame
 from fairmorph_engine.core.field_values import read_source
-from fairmorph_engine.core.pipeline import LINEAGE_PREFIX, execute_pipeline
 from fairmorph_engine.core.project import digest
 from fairmorph_engine.core.sqlite_connection import connect
+from fairmorph_engine.core.steps import LINEAGE_PREFIX, execute_steps
 
 TRANSFORMATION_VERSION = rule_files.SCHEMA_VERSION
 INPUTS_VERSION = "fairmorph.rules.inputs/1"
@@ -43,14 +43,6 @@ def _validate_contract(name: str, document: dict) -> None:
     target = Path(__file__).resolve().parents[1] / "contracts" / f"{name}.schema.json"
     schema = json.loads(target.read_text(encoding="utf-8"))
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(document)
-
-
-def register_pipeline(project, config):
-    return rule_files.register_rules(project, config)
-
-
-def load_pipeline(project, sha):
-    return rule_files.load_rules(project, sha)
 
 
 def _confirmed_fields(config, approval):
@@ -125,7 +117,7 @@ def _evaluate(project, sha, config, approval):
         project, config, _confirmed_fields(config, approval)
     )
     audit = ChangeAudit(sha, frames, {pin["name"]: pin["sha256"] for pin in pins})
-    tables = execute_pipeline({"steps": config["steps"]}, frames, on_step=audit.observe)
+    tables = execute_steps({"steps": config["steps"]}, frames, on_step=audit.observe)
     clean = {name: strip_lineage(frame) for name, frame in tables.items()}
     values = values_frame(field_entries + audit.entries)
     origins = audit.column_origins(tables, config["outputs"])
@@ -161,8 +153,8 @@ def _summary(sha, approval, pins, field_summaries, steps, values, metrics, origi
     }
 
 
-def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
-    config = load_pipeline(project, sha)
+def execute_run(project, sha, emit=lambda *_a, **_k: None):
+    config = rule_files.load_rules(project, sha)
     approval = rule_files.require_approval(project, sha, config)
     tables, pins, values, field_summaries, steps, origins = _evaluate(
         project, sha, config, approval
@@ -213,7 +205,7 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             for p in paths
         ]
         manifest = {
-            "schema_version": "fairmorph.poc.run/2",
+            "schema_version": "fairmorph.run/1",
             "run_id": run_id,
             "status": "completed",
             "started_at": started,
@@ -223,7 +215,7 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             "input_snapshot_sha256": digest(staging / "inputs.snapshot.json"),
             "artifacts": artifacts,
         }
-        _validate_contract("run-v2", manifest)
+        _validate_contract("run", manifest)
         _write_json(staging / "manifest.json", manifest)
         project_file = project / "project.json"
         original = project_file.read_bytes()
@@ -287,9 +279,9 @@ def _verify_approval(project, sha, config, approval):
             raise ValueError("RUN refers to a confirmation that is not in the catalogue")
 
 
-def verify_pipeline_run(project, run_dir, manifest):
+def verify_run(project, run_dir, manifest):
     sha = manifest["configuration_sha256"]
-    config = load_pipeline(project, sha)
+    config = rule_files.load_rules(project, sha)
     saved = json.loads((run_dir / "configuration.snapshot.json").read_text(encoding="utf-8"))
     if saved != config:
         raise ValueError("RUN configuration mismatch")

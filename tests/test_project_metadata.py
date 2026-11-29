@@ -1,4 +1,4 @@
-"""P0.6 dataset metadata revision contract – project files, no scientific CLI arguments."""
+"""Dataset metadata revisions: project files, separate approval, no scientific CLI arguments."""
 
 import json
 
@@ -152,8 +152,8 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
     source = tmp_path / "source.csv"
     source.write_text("sample,count\nS1,0\nS2,3\n", encoding="utf-8")
     resource = import_resource(project, source, "survey")
-    pipeline = {
-        "schema_version": "fairmorph.pipeline/1",
+    rules = {
+        "schema_version": "fairmorph.rules/1",
         "resources": {
             "survey": {"resource_id": resource["resource_id"], "format": "csv"},
         },
@@ -168,11 +168,11 @@ def test_generic_run_pins_approved_title_and_preserves_older_run(tmp_path):
         ],
         "outputs": ["selected"],
     }
-    sha = register_confirmed(project, pipeline)
+    sha = register_confirmed(project, rules)
     select_project_rules(project, sha)
 
     first = execute_project_run(project)
-    assert first["schema_version"] == "fairmorph.poc.run/2"
+    assert first["schema_version"] == "fairmorph.run/1"
     first_snapshot = json.loads(
         (project / "runs" / first["run_id"] / "inputs.snapshot.json").read_text()
     )

@@ -1,10 +1,10 @@
-"""Generic pipeline contracts, ordering and rejection tests."""
+"""Step operator contracts, ordering and rejection tests."""
 
 import polars as pl
 import pytest
 from jsonschema.exceptions import ValidationError
 
-from fairmorph_engine.core.pipeline import execute_pipeline
+from fairmorph_engine.core.steps import execute_steps
 
 
 def step(name, operator, inputs, output, **parameters):
@@ -19,7 +19,7 @@ def step(name, operator, inputs, output, **parameters):
 
 def test_generic_dag_orders_steps_and_rejects_missing_join_keys():
     config = {
-        "schema_version": "fairmorph.pipeline/1",
+        "schema_version": "fairmorph.rules/1",
         "steps": [
             step(
                 "z-project",
@@ -43,18 +43,18 @@ def test_generic_dag_orders_steps_and_rejects_missing_join_keys():
         "counts": pl.DataFrame({"id": ["c1", "c2"], "event": ["e1", "e2"], "value": [0, 3]}),
         "events": pl.DataFrame({"event": ["e1", "e2"], "location": ["north", "south"]}),
     }
-    result = execute_pipeline(config, sources)
+    result = execute_steps(config, sources)
     assert result["result"].height == 2
     assert result["result"]["value"].to_list() == [0, 3]
     with pytest.raises(ValueError, match="unmatched"):
-        execute_pipeline(
+        execute_steps(
             config, {**sources, "events": sources["events"].filter(pl.col("event") == "e1")}
         )
 
 
 def test_generic_derived_ids_and_filter():
     config = {
-        "schema_version": "fairmorph.pipeline/1",
+        "schema_version": "fairmorph.rules/1",
         "steps": [
             step(
                 "derive",
@@ -83,7 +83,7 @@ def test_generic_derived_ids_and_filter():
             ),
         ],
     }
-    result = execute_pipeline(
+    result = execute_steps(
         config,
         {"source": pl.DataFrame({"event": ["e1", "e1"], "category": ["a", "b"], "value": [0, 2]})},
     )
@@ -94,17 +94,17 @@ def test_generic_derived_ids_and_filter():
 
 def test_rejects_unsupported_operator_and_cycle():
     with pytest.raises(ValidationError):
-        execute_pipeline(
+        execute_steps(
             {
-                "schema_version": "fairmorph.pipeline/1",
+                "schema_version": "fairmorph.rules/1",
                 "steps": [step("exec", "python.eval", ["source"], "output", code="1+1")],
             },
             {"source": pl.DataFrame({"a": [1]})},
         )
     with pytest.raises(ValueError, match="dependencies or cycle"):
-        execute_pipeline(
+        execute_steps(
             {
-                "schema_version": "fairmorph.pipeline/1",
+                "schema_version": "fairmorph.rules/1",
                 "steps": [
                     step("a", "table.select/1", ["b"], "a", columns=["x"]),
                     step("b", "table.select/1", ["a"], "b", columns=["x"]),
@@ -116,7 +116,7 @@ def test_rejects_unsupported_operator_and_cycle():
 
 def _join(cardinality, **options):
     return {
-        "schema_version": "fairmorph.pipeline/1",
+        "schema_version": "fairmorph.rules/1",
         "steps": [
             step(
                 "link",
@@ -145,7 +145,7 @@ def test_join_rejects_keys_that_break_the_declared_relationship(
 ):
     frames = {"primary": pl.DataFrame(primary), "lookup": pl.DataFrame(lookup)}
     with pytest.raises(ValueError, match=error):
-        execute_pipeline(_join(cardinality), frames)
+        execute_steps(_join(cardinality), frames)
 
 
 def test_join_keeps_unmatched_rows_only_when_configured():
@@ -153,5 +153,5 @@ def test_join_keeps_unmatched_rows_only_when_configured():
         "primary": pl.DataFrame({"key": ["A", "B"], "count": [1, 2]}),
         "lookup": pl.DataFrame({"key": ["A"], "label": ["x"]}),
     }
-    linked = execute_pipeline(_join("m:1", require_match=False), frames)["linked"]
+    linked = execute_steps(_join("m:1", require_match=False), frames)["linked"]
     assert linked["label"].to_list() == ["x", None]

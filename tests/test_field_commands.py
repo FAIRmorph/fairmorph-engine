@@ -8,10 +8,15 @@ from typer.testing import CliRunner
 
 from fairmorph_engine.cli import app
 from fairmorph_engine.core.field_commands import inspect_field, revise_field
-from fairmorph_engine.core.pipeline_run import register_pipeline
 from fairmorph_engine.core.project import import_resource, initialize_project
 from fairmorph_engine.core.project_execution import execute_project_run, select_project_rules
-from fairmorph_engine.core.rules import ApprovalRequired, approval_status, confirm, rules_path
+from fairmorph_engine.core.rules import (
+    ApprovalRequired,
+    approval_status,
+    confirm,
+    register_rules,
+    rules_path,
+)
 
 COUNTS = "count_id,pup_count,note\nc1,0,a\nc2,3,b\nc3,,c\nc4,0,d\nc5,12,e\nc6,,f\nc7,0.0,g\n"
 
@@ -81,7 +86,7 @@ def _pup_count(**extra):
 
 def test_inspect_reports_facts_without_suggesting_an_answer(tmp_path):
     project, resource_id = _project(tmp_path)
-    sha = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    sha = register_rules(project, _rules(resource_id))["rules_sha256"]
     before = sorted(p.name for p in (project / "configurations" / "rules").iterdir())
 
     facts = inspect_field(project, sha, "counts/pup_count")
@@ -103,7 +108,7 @@ def test_inspect_reports_facts_without_suggesting_an_answer(tmp_path):
 
 def test_an_answer_is_a_new_revision_and_only_the_changed_field_needs_confirmation(tmp_path):
     project, resource_id = _project(tmp_path)
-    first = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    first = register_rules(project, _rules(resource_id))["rules_sha256"]
     confirm(project, first, "A. Researcher")
     first_bytes = rules_path(project, first).read_bytes()
 
@@ -136,7 +141,7 @@ def test_an_answer_is_a_new_revision_and_only_the_changed_field_needs_confirmati
 
 def test_changing_the_answer_again_keeps_the_earlier_revision(tmp_path):
     project, resource_id = _project(tmp_path)
-    first = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    first = register_rules(project, _rules(resource_id))["rules_sha256"]
     second = revise_field(project, first, _pup_count())["rules_sha256"]
     confirm(project, second, "A. Researcher")
     other = _pup_count(missingValues=[])
@@ -153,7 +158,7 @@ def test_changing_the_answer_again_keeps_the_earlier_revision(tmp_path):
 
 def test_an_unresolved_answer_cannot_be_confirmed_and_blocks_the_run(tmp_path):
     project, resource_id = _project(tmp_path)
-    first = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    first = register_rules(project, _rules(resource_id))["rules_sha256"]
     confirm(project, first, "A. Researcher")
     open_answer = _pup_count()
     open_answer["fairmorph"] = {"status": "unresolved"}
@@ -168,7 +173,7 @@ def test_an_unresolved_answer_cannot_be_confirmed_and_blocks_the_run(tmp_path):
 
 def test_invalid_answers_write_no_revision(tmp_path):
     project, resource_id = _project(tmp_path)
-    first = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    first = register_rules(project, _rules(resource_id))["rules_sha256"]
     before = sorted(p.name for p in (project / "configurations" / "rules").iterdir())
     for invalid in (
         {"name": "pup_count"},
@@ -184,7 +189,7 @@ def test_invalid_answers_write_no_revision(tmp_path):
 
 def test_cli_inspect_and_revise_field(tmp_path):
     project, resource_id = _project(tmp_path)
-    first = register_pipeline(project, _rules(resource_id))["rules_sha256"]
+    first = register_rules(project, _rules(resource_id))["rules_sha256"]
     runner = CliRunner()
     inspected = runner.invoke(
         app,

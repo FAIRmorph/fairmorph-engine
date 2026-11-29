@@ -5,7 +5,7 @@
 ## Binding principles before a stable public release
 
 1. **Build a verifiable vertical proof of concept, not an entire product.** The scope is an inspectable, reproducible path from imported source data through explicit decisions and a verified RUN. Comprehensive UI workflows, user roles, installation bundles, scalability, signatures, migration support and production-grade operational durability are not implied.
-2. **Preserve the scientific and technical boundaries.** Original source bytes are immutable; physical source identity is distinct from scientific interpretation. Field definitions require explicit confirmation before they are applied. Null and numerical zero remain distinct. Rule file revisions, confirmations and RUN snapshots are version-pinned and verifiable. Do not invent fields, ecological interpretations or publication approvals from a successful import or pipeline run.
+2. **Preserve the scientific and technical boundaries.** Original source bytes are immutable; physical source identity is distinct from scientific interpretation. Field definitions require explicit confirmation before they are applied. Null and numerical zero remain distinct. Rule file revisions, confirmations and RUN snapshots are version-pinned and verifiable. Do not invent fields, ecological interpretations or publication approvals from a successful import or RUN.
 3. **Experimental formats may evolve before 1.0.** Changes to PoC APIs, configuration schemas and project layout do not require legacy compatibility, but they must be made consistently across code, schemas, tests, examples and documentation. Do not silently overwrite completed source objects, approved revisions or historical RUN evidence. Any future production compatibility policy must be established explicitly.
 
 These principles govern implementation expectations, **not an automated certification of an entire scientific dataset**.
@@ -14,7 +14,7 @@ These principles govern implementation expectations, **not an automated certific
 
 | Area | Implemented in the current PoC | Not established |
 | --- | --- | --- |
-| Source import and project catalog | Local content-addressed source storage, resource identity, SQLite catalog and verified RUN/2 | Production backup, concurrent writers and power-loss durability |
+| Source import and project catalog | Local content-addressed source storage, resource identity, SQLite catalog and verified RUN | Production backup, concurrent writers and power-loss durability |
 | Field definitions | Rule files with Table Schema field definitions (type, limits, missing values, meaning), append-only confirmations per field and rule set revision; only confirmed fields are applied | The guided field dialog in the Workbench; complete scientific validation |
 | Domain model | Not part of the current Engine | Entities such as events, occurrences and measurements with mappings derived from confirmed answers (funded phase) |
 | Audit | Every changed, rejected and out-of-limit value with source object, row and column; counts per field and step | Test reports for people; filtering and paging large audits |
@@ -23,7 +23,7 @@ These principles govern implementation expectations, **not an automated certific
 
 ### Tested evidence and its proper interpretation
 
-The Engine's automated suite exercises generic behavior with synthetic inputs. See [operations and CI](OPERATIONS.md) for commands and the current test pipeline. A test-pass count from an older commit must **not** be represented as the complete current test suite.
+The Engine's automated suite exercises generic behavior with synthetic inputs. See [operations and CI](OPERATIONS.md) for commands and the current CI. A test-pass count from an older commit must **not** be represented as the complete current test suite.
 
 Separately, [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations) reproduces a **pinned** Engine revision on genuine CS-PHOC research CSVs. Its [independent reviewer guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) reports results and limits. In that test, the generic Engine executes a verified tabular RUN; **dataset-specific code in the validations repository**, not the Engine's generic publication adapter, creates the three test outputs. The Workbench is not exercised in this evidence.
 

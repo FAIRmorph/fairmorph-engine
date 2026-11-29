@@ -13,7 +13,7 @@ All contracts are located in `src/fairmorph_engine/contracts/` and are packaged 
 | `import.schema.json` | Immutable source import evidence |
 | `virtual-package.schema.json` | Virtual package resource references |
 | `rules.schema.json` | Rule file: field definitions (Table Schema with a `fairmorph` extension), steps with purpose and allowlisted operators, export mappings |
-| `run-v2.schema.json` | RUN/2 manifest, status and artifact declarations |
+| `run.schema.json` | RUN manifest, status and artifact declarations |
 | `dataset-metadata.schema.json`, `dataset-metadata-approval.schema.json` | Dataset metadata (title, abstract, language, licence, creators, contacts) and its separate approval |
 | `export.schema.json` | Export manifest: source RUN, profile, dataset metadata revision, artifacts and hashes |
 
@@ -31,9 +31,9 @@ Registration stores the rule file content-addressed under `configurations/rules/
 
 See the [User Guide](USER-GUIDE.md) for a worked example.
 
-## 4. RUN/2 artifacts
+## 4. RUN artifacts
 
-`runs/<run_id>/manifest.json` records `schema_version = fairmorph.poc.run/2`, `run_id`, `status = completed`, execution metadata, `transformation_version = fairmorph.rules/1`, `configuration_sha256` (the rule file), `input_snapshot_sha256` and artifact paths, sizes and SHA-256 hashes.
+`runs/<run_id>/manifest.json` records `schema_version = fairmorph.run/1`, `run_id`, `status = completed`, execution metadata, `transformation_version = fairmorph.rules/1`, `configuration_sha256` (the rule file), `input_snapshot_sha256` and artifact paths, sizes and SHA-256 hashes.
 
 Named output Parquet tables are published. The audit has two artefacts:
 
@@ -44,7 +44,7 @@ A RUN never changes after it is published; a new answer leads to a new RUN. `lis
 
 `inputs.snapshot.json` pins the source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision. `configuration.snapshot.json` holds the rule file. `verify-project` replays the rule file and verifies outputs, audit and these frozen dependencies.
 
-RUN/2 verification checks source and confirmation references in addition to artifact bytes. Checksums alone cannot establish scientific validity.
+RUN verification checks source and confirmation references in addition to artifact bytes. Checksums alone cannot establish scientific validity.
 
 ## 5. Data Package
 
@@ -66,4 +66,4 @@ Exports never upload anything.
 
 ## 7. Versioning and compatibility
 
-Schema versions, transformation versions and documentation revisions are independent of the Python package version. The current vertical PoC uses `fairmorph.poc.run/2`. **There is no backward-compatibility or migration obligation for experimental PoC artifacts before a stable public release**. Every new change must update code, contracts, tests and documentation **forward-consistently**; completed valid RUN evidence and immutable source objects must not be silently rewritten. See [scope and development policy](SCOPE-AND-DEVELOPMENT.md).
+Schema versions, transformation versions and documentation revisions are independent of the Python package version. Every contract has the form `fairmorph.<contract>/<version>`; the RUN manifest is `fairmorph.run/1`. **There is no backward-compatibility or migration obligation for experimental PoC artifacts before a stable public release**. Every new change must update code, contracts, tests and documentation **forward-consistently**; completed valid RUN evidence and immutable source objects must not be silently rewritten. See [scope and development policy](SCOPE-AND-DEVELOPMENT.md).

@@ -24,21 +24,22 @@ def _project_descriptor(project: Path) -> tuple[Path, dict]:
 
 
 def execute_project_run(project: Path, emit=lambda *_a, **_k: None) -> dict:
-    """Run only the explicitly selected rule file as an immutable RUN/2."""
+    """Run only the explicitly selected rule file as an immutable RUN."""
     _, descriptor = _project_descriptor(project)
     rules_sha256 = descriptor.get("active_rules_sha256")
     if not rules_sha256:
         raise ValueError("Project has no selected rule file; use select-rules first")
-    from fairmorph_engine.core.pipeline_run import execute_pipeline_run
+    from fairmorph_engine.core.run import execute_run
 
-    return execute_pipeline_run(project, rules_sha256, emit)
+    return execute_run(project, rules_sha256, emit)
 
 
 def select_project_rules(project: Path, rules_sha256: str) -> dict:
     """Select an immutable rule file, without inferring catalog ordering."""
-    from fairmorph_engine.core.pipeline_run import load_pipeline, resolve_resources
+    from fairmorph_engine.core.rules import load_rules
+    from fairmorph_engine.core.run import resolve_resources
 
-    config = load_pipeline(project, rules_sha256)
+    config = load_rules(project, rules_sha256)
     resolve_resources(project, config)
     path, descriptor = _project_descriptor(project)
     descriptor["active_rules_sha256"] = rules_sha256

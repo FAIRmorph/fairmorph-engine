@@ -16,7 +16,7 @@ rule file -> register-rules -> content-addressed rule file SHA-256
        +-- confirm-rules: rule set revision and field revisions
        |
        v
-select-rules -> run -> immutable RUN/2
+select-rules -> run -> immutable RUN
                                       |
                                       v
                                 verify-project
@@ -30,7 +30,7 @@ A rule file holds every decision a RUN depends on: resource bindings, field defi
 
 `run` stops with `code: approval_required` while the rule set or a field used by a step is unconfirmed, and names what is missing. Only confirmed field definitions are applied to the data.
 
-For each completed RUN/2 the Engine records:
+For each completed RUN the Engine records:
 
 - `runs/<run-id>/manifest.json`: immutable output declarations, SHA-256 digests and integrity evidence.
 - `runs/<run-id>/inputs.snapshot.json`: pinned source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision; `configuration.snapshot.json`: the rule file.

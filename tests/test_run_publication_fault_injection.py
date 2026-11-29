@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from fairmorph_engine.core import pipeline_run
+from fairmorph_engine.core import run as run_module
 from fairmorph_engine.core.export import verify_project
 from fairmorph_engine.core.run_recovery import reconcile_runs
 from tests.rules_helper import register_confirmed
@@ -21,7 +21,7 @@ def _prepare(tmp_path):
     source.write_bytes(b"station,juvenile,adult\na,0,2\nb,,3\n")
     resource = import_resource(project, source, "measurements")
     config = {
-        "schema_version": "fairmorph.pipeline/1",
+        "schema_version": "fairmorph.rules/1",
         "resources": {"survey": {"resource_id": resource["resource_id"], "format": "csv"}},
         "steps": [
             {
@@ -55,7 +55,7 @@ def _index_ids(project):
 @pytest.mark.parametrize("boundary", ["publish_directory", "publish_index"])
 def test_io_fault_rolls_back_publication_and_preserves_pending(tmp_path, monkeypatch, boundary):
     project, sha = _prepare(tmp_path)
-    original = pipeline_run.os.replace
+    original = run_module.os.replace
 
     def interrupted(source, target):
         source_name = source.name
@@ -66,9 +66,9 @@ def test_io_fault_rolls_back_publication_and_preserves_pending(tmp_path, monkeyp
         return original(source, target)
 
     with monkeypatch.context() as patch:
-        patch.setattr(pipeline_run.os, "replace", interrupted)
+        patch.setattr(run_module.os, "replace", interrupted)
         with pytest.raises(OSError, match="injected"):
-            pipeline_run.execute_pipeline_run(project, sha)
+            run_module.execute_run(project, sha)
 
     assert _index_ids(project) == []
     assert _catalog_ids(project) == set()
@@ -85,9 +85,9 @@ def test_failed_output_write_is_not_published(tmp_path, monkeypatch):
     def failing_write(self, path, *args, **kwargs):
         raise OSError("disk failure")
 
-    monkeypatch.setattr(pipeline_run.pl.DataFrame, "write_parquet", failing_write)
+    monkeypatch.setattr(run_module.pl.DataFrame, "write_parquet", failing_write)
     with pytest.raises(OSError, match="disk failure"):
-        pipeline_run.execute_pipeline_run(project, sha)
+        run_module.execute_run(project, sha)
     assert len(list((project / "runs").glob(".pending-*/FAILED"))) == 1
     assert _index_ids(project) == []
     assert _catalog_ids(project) == set()
@@ -96,7 +96,7 @@ def test_failed_output_write_is_not_published(tmp_path, monkeypatch):
 @pytest.mark.parametrize("boundary", ["directory_only", "index_only", "catalog_only"])
 def test_crash_boundary_reconciles_all_indexes(tmp_path, boundary):
     project, sha = _prepare(tmp_path)
-    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
+    run_id = run_module.execute_run(project, sha)["run_id"]
 
     # Simulate process termination after publishing the immutable RUN directory,
     # but before one or both independent indexes became durable.
@@ -119,7 +119,7 @@ def test_crash_boundary_reconciles_all_indexes(tmp_path, boundary):
 
 def test_recovery_index_replace_failure_rolls_back_catalog(tmp_path, monkeypatch):
     project, sha = _prepare(tmp_path)
-    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
+    run_id = run_module.execute_run(project, sha)["run_id"]
     with sqlite3.connect(project / "catalog" / "catalog.sqlite") as db:
         db.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
     index_path = project / "project.json"
@@ -149,7 +149,7 @@ def test_recovery_index_replace_failure_rolls_back_catalog(tmp_path, monkeypatch
 
 def test_recovery_rejects_missing_indexed_run_without_deleting_reference(tmp_path):
     project, sha = _prepare(tmp_path)
-    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
+    run_id = run_module.execute_run(project, sha)["run_id"]
     (project / "runs" / run_id / "manifest.json").unlink()
     with pytest.raises((ValueError, FileNotFoundError)):
         reconcile_runs(project)
@@ -159,7 +159,7 @@ def test_recovery_rejects_missing_indexed_run_without_deleting_reference(tmp_pat
 
 def test_reconcile_fails_closed_on_corrupt_published_run(tmp_path):
     project, sha = _prepare(tmp_path)
-    run_id = pipeline_run.execute_pipeline_run(project, sha)["run_id"]
+    run_id = run_module.execute_run(project, sha)["run_id"]
     (project / "runs" / run_id / "outputs" / "observations.parquet").write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="Checksum|modified RUN artifact"):
         reconcile_runs(project)

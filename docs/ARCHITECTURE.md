@@ -17,7 +17,7 @@ Unchanged CSV / Parquet input files
               |
        Confirmed field definitions, then the allowlisted Polars steps
               |
-        Project-selected RUN/2 (immutable published artifacts)
+        Project-selected RUN (immutable published artifacts)
          |            |               |
    Named Parquet  Rule/count audit   Input/config/decision snapshots
    outputs        + value audit      + checksummed manifest
@@ -35,7 +35,7 @@ There is one RUN path: a registered and confirmed rule file produces named table
 | --- | --- |
 | `core.project`, `core.project_execution` | Initialize/select a project; SHA-256 import identities; select a pinned rule file |
 | `core.rules`, `core.canonical`, `core.field_values` | Rule files, field, rule set and file revisions, append-only confirmations; typed reading of confirmed fields with rejections and limit findings |
-| `core.pipeline`, `core.change_audit`, `core.pipeline_run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN/2 and replay verification |
+| `core.steps`, `core.change_audit`, `core.run` | Allowlisted declarative operators with source-row lineage, value audit with source locations, immutable published RUN and replay verification |
 | `core.project_metadata` | Dataset metadata for EML (title, people, abstract, licence): staged revision, separate approval, RUN snapshot |
 | `core.export`, `core.run_recovery` | Artifact/checksum verification, Data Package export of RUN outputs, explicit indexed-RUN reconciliation |
 | `core.dwca_export`, `core.run_view` | Darwin Core Archive with EML from a verified RUN, its rule file mapping and the approved dataset metadata; readable RUN view with confirmations, counts and audit entries |
@@ -68,7 +68,7 @@ There is one RUN path: a registered and confirmed rule file produces named table
 - **Source bytes do not mutate.** An imported object has a SHA-256 content address; resource/import identity and field meaning are separate.
 - **Explicit confirmation.** Field revisions, the rule set revision and dataset metadata revisions require explicit responsible-user action; a second independent reviewer is not mandatory.
 - **No confusion between zero and missing.** A real numeric `0` remains a data value; only a field's declared missing-value tokens are read as missing.
-- **Independent versioning.** Input objects, field revisions, rule set revisions, rule files and RUNs are separately addressable; a completed RUN/2 pins the exact reproducible state.
+- **Independent versioning.** Input objects, field revisions, rule set revisions, rule files and RUNs are separately addressable; a completed RUN pins the exact reproducible state.
 
 ## 5. Audit, integrity and operations
 

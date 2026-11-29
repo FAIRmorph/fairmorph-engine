@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://www.fairmorph.org/contracts/poc/1/project.schema.json",
-  "title": "FAIRmorph PoC project manifest",
+  "$id": "https://www.fairmorph.org/contracts/project/1",
+  "title": "FAIRmorph project manifest",
   "type": "object",
   "required": [
     "schema_version",
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "fairmorph.poc.project/1"
+      "const": "fairmorph.project/1"
     },
     "project_id": {
       "type": "string",
@@ -25,7 +25,7 @@
       "minLength": 1
     },
     "catalog_schema_version": {
-      "const": "poc/1"
+      "const": "1"
     },
     "package_ids": {
       "type": "array",

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from fairmorph_engine.core import rules as rule_files
 from fairmorph_engine.core.field_values import read_csv_columns
-from fairmorph_engine.core.pipeline_run import bound_objects
+from fairmorph_engine.core.run import bound_objects
 
 SAMPLES = 10
 

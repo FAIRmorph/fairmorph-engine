@@ -2,8 +2,7 @@
 
 import copy
 
-from fairmorph_engine.core.pipeline_run import register_pipeline
-from fairmorph_engine.core.rules import confirm
+from fairmorph_engine.core.rules import confirm, register_rules
 
 
 def as_rules(config: dict) -> dict:
@@ -19,6 +18,6 @@ def as_rules(config: dict) -> dict:
 
 def register_confirmed(project, config: dict, confirmed_by: str = "test-curator") -> str:
     """Register a rule file and confirm its rule set and all defined fields."""
-    sha = register_pipeline(project, as_rules(config))["rules_sha256"]
+    sha = register_rules(project, as_rules(config))["rules_sha256"]
     confirm(project, sha, confirmed_by)
     return sha

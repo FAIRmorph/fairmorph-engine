@@ -28,8 +28,8 @@ from pathlib import Path
 
 import polars as pl
 
-from fairmorph_engine.core.pipeline import LINEAGE_PREFIX, lineage_column
 from fairmorph_engine.core.rules import field_key, field_revision
+from fairmorph_engine.core.steps import LINEAGE_PREFIX, lineage_column
 
 _DTYPES = {
     "string": pl.String,

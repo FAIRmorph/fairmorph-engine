@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Synchronisiert Projektmetadaten aus pyproject.toml in citation.cff,
+"""Copy project metadata from pyproject.toml into CITATION.cff,
+codemeta.json and src/fairmorph_engine/__init__.py.
 
-codemeta.json und src/fairmorph_engine/__init__.py.
-Standardbibliothek only (Python 3.11+).
+Standard library only (Python 3.11+).
 """
 
 import json
@@ -16,7 +16,7 @@ from pathlib import Path
 def bump_semver(current: str, part: str) -> str:
     match = re.match(r"^(\d+)\.(\d+)\.(\d+)", current)
     if not match:
-        raise ValueError(f"Ungültiges SemVer-Format: {current}")
+        raise ValueError(f"Invalid SemVer version: {current}")
     major, minor, patch = map(int, match.groups())
     if part == "major":
         return f"{major + 1}.0.0"
@@ -24,7 +24,7 @@ def bump_semver(current: str, part: str) -> str:
         return f"{major}.{minor + 1}.0"
     if part == "patch":
         return f"{major}.{minor}.{patch + 1}"
-    return part  # Explizite Versionsnummer übergeben
+    return part  # explicit version number given
 
 
 def main() -> None:
@@ -32,7 +32,7 @@ def main() -> None:
     pyproject_path = root / "pyproject.toml"
 
     if not pyproject_path.exists():
-        sys.exit("❌ pyproject.toml wurde nicht gefunden.")
+        sys.exit("pyproject.toml not found.")
 
     pyproject_raw = pyproject_path.read_text(encoding="utf-8")
     data = tomllib.loads(pyproject_raw)
@@ -40,7 +40,7 @@ def main() -> None:
 
     current_version = project.get("version", "0.1.0")
 
-    # Optionales Version-Bumping per CLI-Argument (analog zu pnpm version)
+    # Optional version bump from a CLI argument (like pnpm version)
     if len(sys.argv) > 1:
         target = sys.argv[1].lower()
         new_version = bump_semver(current_version, target)
@@ -54,9 +54,9 @@ def main() -> None:
             pyproject_path.write_text(pyproject_raw, encoding="utf-8")
             data = tomllib.loads(pyproject_raw)
             project = data.get("project", {})
-            print(f"📦 Version erhöht: {current_version} -> {new_version}")
+            print(f"Version bumped: {current_version} -> {new_version}")
 
-    # Metadaten auslesen
+    # Read metadata
     name = project.get("name", "fairmorph-engine")
     version = project.get("version", "0.1.0")
     description = project.get("description", "")
@@ -84,7 +84,7 @@ def main() -> None:
 
     today_iso = date.today().isoformat()
 
-    print(f"🔄 Synchronisiere Metadaten für {name} v{version}...")
+    print(f"Synchronising metadata for {name} v{version}...")
 
     # 1. src/fairmorph_engine/__init__.py (__version__)
     init_path = root / "src" / "fairmorph_engine" / "__init__.py"
@@ -132,7 +132,7 @@ def main() -> None:
                 flags=re.MULTILINE,
             )
 
-        # YAML Authors-Block
+        # YAML authors block
         author_lines = ["authors:", f'  - name: "{author_name}"']
         if author_email:
             author_lines.append(f'    email: "{author_email}"')
@@ -187,7 +187,7 @@ def main() -> None:
         )
         print("  ✓ codemeta.json")
 
-    print("✨ Engine-Metadaten erfolgreich synchronisiert.")
+    print("Engine metadata synchronised.")
 
 
 if __name__ == "__main__":

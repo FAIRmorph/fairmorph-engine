@@ -16,7 +16,7 @@ import math
 import polars as pl
 
 from fairmorph_engine.core.field_values import json_value
-from fairmorph_engine.core.pipeline import LINEAGE_PREFIX, lineage_column
+from fairmorph_engine.core.steps import LINEAGE_PREFIX, lineage_column
 
 VALUE_SCHEMA = {
     "kind": pl.String,

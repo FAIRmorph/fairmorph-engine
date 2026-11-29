@@ -30,8 +30,8 @@ def _run(tmp_path):
             + ["--role", "observations"],
         )
     )
-    pipeline = {
-        "schema_version": "fairmorph.pipeline/1",
+    rules = {
+        "schema_version": "fairmorph.rules/1",
         "resources": {"survey": {"resource_id": imported["resource_id"], "format": "csv"}},
         "steps": [
             {
@@ -75,8 +75,8 @@ def _run(tmp_path):
         ],
         "outputs": ["observations"],
     }
-    definition = tmp_path / "pipeline.json"
-    definition.write_text(json.dumps(as_rules(pipeline)), encoding="utf-8")
+    definition = tmp_path / "rules.json"
+    definition.write_text(json.dumps(as_rules(rules)), encoding="utf-8")
     registered = _result(
         runner.invoke(
             app,
@@ -101,7 +101,7 @@ def _run(tmp_path):
     return runner, project, run["run_id"]
 
 
-def test_data_package_export_from_pipeline_run(tmp_path):
+def test_data_package_export_from_run(tmp_path):
     runner, project, run_id = _run(tmp_path)
     exported = _result(
         runner.invoke(app, ["export-package", "--project", str(project), "--run-id", run_id])

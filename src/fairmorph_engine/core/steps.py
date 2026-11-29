@@ -150,7 +150,7 @@ def _apply(operator, frames, params):
     raise ValueError(f"Unknown operator: {operator}")
 
 
-def execute_pipeline(
+def execute_steps(
     config: dict, resources: dict[str, pl.DataFrame], on_step=None
 ) -> dict[str, pl.DataFrame]:
     """Execute a validated, deterministic DAG using only registered operators.
@@ -171,7 +171,7 @@ def execute_pipeline(
     if len(set(ids)) != len(ids) or len(set(outputs)) != len(outputs):
         raise ValueError("Duplicate step identifier or output")
     if set(outputs) & set(tables):
-        raise ValueError("Pipeline output shadows input resource")
+        raise ValueError("Step output shadows input resource")
     pending = {step["id"]: step for step in steps}
     while pending:
         ready = sorted(
@@ -183,7 +183,7 @@ def execute_pipeline(
             key=lambda step: step["id"],
         )
         if not ready:
-            raise ValueError("Unresolved pipeline dependencies or cycle")
+            raise ValueError("Unresolved step dependencies or cycle")
         for step in ready:
             frames = [tables[name] for name in step["inputs"]]
             expected = 2 if step["operator"] == "table.join/1" else 1
