@@ -19,6 +19,7 @@ from pathlib import Path
 import polars as pl
 from jsonschema import Draft202012Validator, FormatChecker
 
+from fairmorph_engine import __version__
 from fairmorph_engine.core import rules as rule_files
 from fairmorph_engine.core.change_audit import ChangeAudit, values_frame
 from fairmorph_engine.core.field_values import read_source
@@ -216,7 +217,7 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             "run_id": run_id,
             "status": "completed",
             "started_at": started,
-            "engine_version": "0.1.0",
+            "engine_version": __version__,
             "transformation_version": TRANSFORMATION_VERSION,
             "configuration_sha256": sha,
             "input_snapshot_sha256": digest(staging / "inputs.snapshot.json"),

@@ -8,6 +8,8 @@ from typing import Annotated
 
 import typer
 
+from fairmorph_engine import __version__
+
 # 1. Das Subcommand aus dem commands-Paket importieren
 from fairmorph_engine.commands.poc import run_poc
 
@@ -388,7 +390,7 @@ def handshake() -> None:
             "protocol_version": "fairmorph.poc.ndjson/1",
             "project_schema_version": "fairmorph.poc.project/1",
             "run_schema_version": "fairmorph.poc.run/2",
-            "engine_version": "0.1.0",
+            "engine_version": __version__,
             "commands": [
                 "poc",
                 "init-project",
