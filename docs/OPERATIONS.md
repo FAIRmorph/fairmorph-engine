@@ -33,6 +33,16 @@ Handled CLI operations emit a newline-delimited JSON `result` with `status: "suc
 
 A confirmation binds the decision to one immutable field revision or rule set revision and a named person. A field marked `unresolved` can be stored in a rule file but cannot be confirmed, and an unconfirmed field is not applied to the data.
 
+## Backup and restore
+
+FAIRmorph has no built-in backup. A project folder is self-contained, so a copy of it is a complete backup:
+
+1. Make sure no Engine process writes to the project (no Workbench action and no command running on it).
+2. Copy the whole project folder with your usual backup tool. A local file system is recommended as the project location; avoid folders that a synchronisation service changes while the Engine works.
+3. After a restore, run `verify-project --project PATH` on the restored folder. It fails if a source object, a RUN or export artefact, a rule file, an import record or a catalogue reference (RUN index, imported source, confirmation) is missing or changed.
+
+`tests/test_project_backup.py` copies a project with a RUN and an export, verifies the copy without the original and checks that each of these kinds of damage is detected.
+
 ## Interrupted RUNs and safe recovery
 
 Never manually rewrite completed RUN manifests or imported source objects. When no project writer is active, use:
