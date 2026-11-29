@@ -72,7 +72,7 @@ def _pup_count(**extra):
         "fairmorph": {
             "status": "defined",
             "counting_unit": "individual",
-            "zero_meaning": "true_zero",
+            "zero_meaning": "absence",
             "missing_meanings": {"": "no count recorded"},
         },
         **extra,
@@ -175,6 +175,7 @@ def test_invalid_answers_write_no_revision(tmp_path):
         _pup_count(resource="events"),
         _pup_count(type="string"),
         {**_pup_count(), "description": None},
+        {**_pup_count(), "fairmorph": {**_pup_count()["fairmorph"], "zero_meaning": "true_zero"}},
     ):
         with pytest.raises(Exception):  # noqa: B017 - contract or reference error
             revise_field(project, first, invalid)

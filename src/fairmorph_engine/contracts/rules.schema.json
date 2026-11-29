@@ -137,7 +137,7 @@
             "status": {"enum": ["defined", "unresolved"]},
             "unit": {"type": "string", "minLength": 1},
             "counting_unit": {"type": "string", "minLength": 1},
-            "zero_meaning": {"enum": ["true_zero", "absence", "not_applicable", "unknown", "other"]},
+            "zero_meaning": {"enum": ["measured_value", "absence", "not_applicable", "unknown", "other"]},
             "missing_meanings": {
               "type": "object",
               "additionalProperties": {"type": "string", "minLength": 1}

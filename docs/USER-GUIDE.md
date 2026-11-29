@@ -55,7 +55,7 @@ A rule file holds every decision a RUN depends on: what each field holds and whi
       "fairmorph": {
         "status": "defined",
         "counting_unit": "tree",
-        "zero_meaning": "true_zero",
+        "zero_meaning": "absence",
         "missing_meanings": {"": "no count was made"}
       }
     },
@@ -69,7 +69,7 @@ A rule file holds every decision a RUN depends on: what each field holds and whi
       "fairmorph": {
         "status": "defined",
         "counting_unit": "tree",
-        "zero_meaning": "true_zero",
+        "zero_meaning": "absence",
         "missing_meanings": {"": "no count was made"}
       }
     }
