@@ -221,15 +221,7 @@ def verify_project(project: Path) -> dict:
                 raise ValueError("Package resource is not imported")
     runs = []
     for run_id in manifest["run_ids"]:
-        run_dir, _ = verified_run(project, run_id)
-        snapshot = json.loads((run_dir / "inputs.snapshot.json").read_text(encoding="utf-8"))
-        for revision in snapshot.get("metadata_revisions", []):
-            relative = Path(revision["path"])
-            if relative.is_absolute() or ".." in relative.parts:
-                raise ValueError("Metadata revision path escapes project")
-            target = project / relative
-            if not target.is_file() or target.is_symlink() or sha256(target) != revision["sha256"]:
-                raise ValueError("RUN metadata revision differs from project")
+        verified_run(project, run_id)
         runs.append(run_id)
     catalog = project / "catalog" / "catalog.sqlite"
     if not catalog.is_file():

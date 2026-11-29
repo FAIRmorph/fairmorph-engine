@@ -2,7 +2,7 @@
 
 This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a rule file. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
 
-**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. Field semantics, entity profiles and relations are described in [Generic project pipelines](project-driven-run.md).
+**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. How confirmations and revisions work is described in [project-driven RUNs](project-driven-run.md).
 
 ## 1. Prepare and import a small CSV
 
@@ -189,10 +189,9 @@ A value outside a limit is kept unchanged and only reported. A cell that cannot 
 | Import only | `init-project`, `import-resource` | Unchanged source identity and catalog |
 | Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN/2, value-level audit |
 | Data Package | `export-package` | Output tables of one verified RUN as CSV with a Data Package descriptor |
-| Scientific entities | Rule file plus `SourceFieldDefinition` approvals, installed profile bindings and `confirm-projection` | Semantic entity output with exact approved schema and revision pins |
 | Publication-oriented materialization | Explicit publication profile, metadata, projection and integrity documents | Separate EML/DwC-A APIs; not a universal one-command exporter |
 
-For entities, profiles and relations follow [project-driven RUN](project-driven-run.md), [contracts](DATA-CONTRACTS.md) and the [API reference](API-REFERENCE.md).
+For revisions and confirmations follow [project-driven RUNs](project-driven-run.md), [contracts](DATA-CONTRACTS.md) and the [API reference](API-REFERENCE.md).
 
 ## 6. Common failures and operational limits
 

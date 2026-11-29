@@ -43,39 +43,12 @@ def _validate_contract(name: str, document: dict) -> None:
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(document)
 
 
-def validate_pipeline(config):
-    """Validate a rule file including optional entity projections and profile bindings."""
-    rule_files.validate_rules(config)
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import validate_entities
-
-        validate_entities(config)
-    from fairmorph_engine.core.domain_profiles import validate_profile_bindings
-
-    validate_profile_bindings(config)
-    if "entities" in config and set(config["outputs"]) & {
-        kind.lower() for kind in config["entities"]
-    }:
-        raise ValueError("Entity output names are reserved for approved projections")
-
-
 def register_pipeline(project, config):
-    validate_pipeline(config)
-    if "profile_bindings" in config:
-        from fairmorph_engine.core.domain_profiles import resolve_profiles
-
-        resolve_profiles(project, config)
     return rule_files.register_rules(project, config)
 
 
 def load_pipeline(project, sha):
-    config = rule_files.load_rules(project, sha)
-    validate_pipeline(config)
-    if "profile_bindings" in config:
-        from fairmorph_engine.core.domain_profiles import resolve_profiles
-
-        resolve_profiles(project, config)
-    return config
+    return rule_files.load_rules(project, sha)
 
 
 def _confirmed_fields(config, approval):
@@ -178,37 +151,7 @@ def _summary(sha, approval, pins, field_summaries, steps, values, metrics):
 def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
     config = load_pipeline(project, sha)
     approval = rule_files.require_approval(project, sha, config)
-    confirmation = None
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import require_confirmation
-
-        confirmation = require_confirmation(project, sha)
     tables, pins, values, field_summaries, steps = _evaluate(project, sha, config, approval)
-    entity_frames = {}
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import (
-            project_entities,
-            verify_projection_evidence,
-        )
-
-        verify_projection_evidence(project, config, tables, confirmation)
-        entity_frames = project_entities(config, tables)
-    metadata = None
-    if "profile_bindings" in config:
-        from fairmorph_engine.core.domain_profiles import (
-            resolve_profiles,
-            validate_entity_profiles,
-        )
-        from fairmorph_engine.core.metadata_revisions import metadata_snapshot
-
-        resolved = resolve_profiles(project, config)
-        validate_entity_profiles(resolved, entity_frames)
-        metadata = metadata_snapshot(project, sha, entity_frames=entity_frames)
-    relations = None
-    if entity_frames:
-        from fairmorph_engine.core.relation_assertions import relation_snapshot
-
-        relations = relation_snapshot(project, sha, entity_frames=entity_frames)
     started = datetime.now(UTC).isoformat()
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:12]
     staging = project / "runs" / f".pending-{run_id}"
@@ -222,9 +165,6 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             frame = tables[name]
             frame.write_parquet(staging / "outputs" / f"{name}.parquet")
             metrics.append({"name": name, "rows": frame.height, "columns": frame.columns})
-        for kind, frame in entity_frames.items():
-            frame.write_parquet(staging / "outputs" / f"{kind.lower()}.parquet")
-            metrics.append({"name": kind.lower(), "rows": frame.height, "columns": frame.columns})
         values.write_parquet(staging / "audit" / "values.parquet")
         summary = _summary(sha, approval, pins, field_summaries, steps, values, metrics)
         _write_json(staging / "audit" / "summary.json", summary)
@@ -234,12 +174,6 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
             "sources": pins,
             "approval": approval,
         }
-        if confirmation is not None:
-            snapshot["projection_confirmation"] = confirmation
-            snapshot["relations_snapshot"] = relations
-        if metadata is not None:
-            snapshot["profile_bindings"] = config["profile_bindings"]
-            snapshot["metadata_snapshot"] = metadata
         from fairmorph_engine.core.project_metadata import dataset_metadata_snapshot
 
         dataset_metadata = dataset_metadata_snapshot(project)
@@ -253,7 +187,6 @@ def execute_pipeline_run(project, sha, emit=lambda *_a, **_k: None):
         )
         paths = [
             *(f"outputs/{n}.parquet" for n in config["outputs"]),
-            *(f"outputs/{k.lower()}.parquet" for k in entity_frames),
             "audit/values.parquet",
             "audit/summary.json",
             "reports/quality.json",
@@ -351,23 +284,12 @@ def verify_pipeline_run(project, run_dir, manifest):
         raise ValueError("RUN input snapshot lacks its approval record")
     _verify_approval(project, sha, config, approval)
     tables, pins, values, field_summaries, steps = _evaluate(project, sha, config, approval)
-    confirmation = None
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import require_confirmation
-
-        confirmation = require_confirmation(project, sha)
     expected_snapshot = {
         "schema_version": INPUTS_VERSION,
         "configuration_sha256": sha,
         "sources": pins,
         "approval": approval,
     }
-    if confirmation is not None:
-        expected_snapshot["projection_confirmation"] = confirmation
-        expected_snapshot["relations_snapshot"] = snapshot.get("relations_snapshot")
-    if "profile_bindings" in config:
-        expected_snapshot["profile_bindings"] = config["profile_bindings"]
-        expected_snapshot["metadata_snapshot"] = snapshot.get("metadata_snapshot")
     if "dataset_metadata_snapshot" in snapshot:
         from fairmorph_engine.core.project_metadata import dataset_metadata_snapshot
 
@@ -382,49 +304,6 @@ def verify_pipeline_run(project, run_dir, manifest):
     if snapshot != expected_snapshot:
         raise ValueError("RUN source pins mismatch")
     reconstructed = {name: tables[name] for name in config["outputs"]}
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import (
-            project_entities,
-            verify_projection_evidence,
-        )
-
-        verify_projection_evidence(project, config, tables, confirmation, historical=True)
-        entity_frames = project_entities(config, tables)
-        reconstructed.update({kind.lower(): frame for kind, frame in entity_frames.items()})
-        from fairmorph_engine.core.relation_assertions import relation_snapshot
-
-        saved_relations = snapshot["relations_snapshot"]
-        if (
-            not isinstance(saved_relations, dict)
-            or relation_snapshot(
-                project,
-                sha,
-                through_sequence=saved_relations["through_sequence"],
-                entity_frames=entity_frames,
-            )
-            != saved_relations
-        ):
-            raise ValueError("Historical RUN relation snapshot mismatch")
-        if "profile_bindings" in config:
-            from fairmorph_engine.core.domain_profiles import (
-                resolve_profiles,
-                validate_entity_profiles,
-            )
-            from fairmorph_engine.core.metadata_revisions import metadata_snapshot
-
-            validate_entity_profiles(resolve_profiles(project, config), entity_frames)
-            saved_metadata = snapshot["metadata_snapshot"]
-            if (
-                not isinstance(saved_metadata, dict)
-                or metadata_snapshot(
-                    project,
-                    sha,
-                    through_sequence=saved_metadata["through_sequence"],
-                    entity_frames=entity_frames,
-                )
-                != saved_metadata
-            ):
-                raise ValueError("Historical RUN metadata snapshot mismatch")
     for name, frame in reconstructed.items():
         if not frame.equals(pl.read_parquet(run_dir / "outputs" / f"{name}.parquet")):
             raise ValueError("RUN output differs from pinned rule file input")

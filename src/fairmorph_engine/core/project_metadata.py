@@ -13,7 +13,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from fairmorph_engine.core.registry import canonical_bytes, digest
+from fairmorph_engine.core.canonical import canonical_bytes, digest
 from fairmorph_engine.core.sqlite_connection import connect
 
 CONTRACT = "fairmorph.dataset-metadata/1"
