@@ -1,0 +1,48 @@
+# 6. Domain model
+
+The domain model names the kinds of ecological records that confirmed decisions describe – survey events, occurrences, measurements – so that every export is derived from the same decisions ([2.8](02-principles.md#28-standards-first) (2)). It is built in the funded development; what the demonstrator shows of it today is stated in [6.5](#65-demonstrated-today). Questions it leaves open are listed in [6.6](#66-open-questions) with the milestone in which they are decided.
+
+## 6.1 Approach
+
+1. The domain model is a description of the published tables of a RUN, not a separate store. It adds to the rule file what each published table holds and how its records relate. There is no entity store and no second set of field definitions ([5.1](05-lifecycles.md#51-rule-file) (5)).
+2. The record types are FAIRmorph concepts. Each names the Darwin Core class it corresponds to, but the model does not depend on one standard; every standard is reached through a mapping ([8. Exports](08-exports.md)).
+3. The model is not bound to one survey type. A survey event without a taxon, a record without coordinates and a survey without occurrences are valid. No field – time, place, taxon, count, unit – is required by the model itself; what a survey needs is asked for that survey ([6.4](#64-answers-record-types-and-standards) (4)).
+
+## 6.2 Record types
+
+| Record type | Holds | Darwin Core class |
+|---|---|---|
+| **Survey event** | One survey or sampling at a place and a time, with its protocol, its scope and its effort. It may belong to a parent event; the hierarchy has no cycles. | `Event` |
+| **Occurrence** | An organism or a group of organisms recorded at a survey event: present, or absent where the confirmed decisions support it ([6.4](#64-answers-record-types-and-standards) (2)). | `Occurrence` |
+| **Measurement or fact** | A value of a property of a survey event or an occurrence, with its unit and method. | `MeasurementOrFact` |
+
+Media – images with their capture time and location – become a record type with the import of image metadata. Samples and material entities are backlog ([1.4](01-overview.md#14-scope)).
+
+## 6.3 Identity and relations
+
+1. Record identifiers are columns of published tables. A step builds them from source columns or literals ([5.1](05-lifecycles.md#51-rule-file) (5)); FAIRmorph never invents one. An identifier is unique within its record type, and the export checks this. Record identifiers are attributes of the data and distinct from FAIRmorph's technical identifiers ([4.5](04-architecture.md#45-identity)).
+2. A relation is a column that holds the identifier of a record of another type: an occurrence refers to its survey event, a measurement to its survey event or occurrence, a survey event to its parent event. Declared steps build these columns; they are confirmed with the rule set revision ([5.3](05-lifecycles.md#53-confirmation)). The export checks that every reference names an existing record and that event hierarchies have no cycles.
+3. There is no separate record of relation statements. Relations that no column holds, such as an image assigned to a survey event by hand, are an open question ([6.6](#66-open-questions)).
+
+## 6.4 Answers, record types and standards
+
+1. Which record type a published table holds, and how its columns map to the terms of a standard, follows from the confirmed field definitions and the description of the survey. FAIRmorph shows the result as readable statements, and the user confirms it with the rule set. A question is answered once; a new standard adds a mapping, not new questions ([2.8](02-principles.md#28-standards-first) (2)).
+2. A term that expresses a meaning is set only where a confirmed decision supports it. A count gives `individualCount` only if its counting unit is individuals; a zero gives `occurrenceStatus = absent` only if its confirmed meaning is `absence` ([5.1](05-lifecycles.md#51-rule-file) (5), [5.2](05-lifecycles.md#52-field-definitions) (3)). A column named "count" yields no such term on its own.
+3. Survey scope (target taxa, area, time), effort and reported absences are described on the survey event, following the Humboldt Extension to Darwin Core ([2.8](02-principles.md#28-standards-first) (4)).
+4. A small set of generic survey types – for example count census, presence/absence survey, transect and camera trap – determines which questions are asked and which record types are proposed. Survey types are product content because they are not specific to a dataset ([2.12](02-principles.md#212-dataset-knowledge-is-input-not-product) (1)).
+
+## 6.5 Demonstrated today
+
+*Partial.* In the demonstrator, the record types are given by the export mapping of the prepared example rule file, not derived from answers: survey events at each census location are the Darwin Core `Event` core, the counts are the `Occurrence` extension. Steps build the identifiers and the reference from each occurrence to its event; the export checks that event identifiers are unique and that every occurrence refers to an event, and it sets `occurrenceStatus` from the confirmed meaning of zero. Life stage and sex are built by steps from the source column names, and the counting unit is not yet checked before a count is written as `individualCount` ([8.3](08-exports.md#83-terms-from-confirmed-meanings)). Measurements, parent events, uniqueness checks of occurrence identifiers, survey scope and effort, survey types and derived mappings are *Planned*.
+
+## 6.6 Open questions
+
+These are decided in the funded development, with the people who use FAIRmorph and on at least two datasets of different survey types. Scientific meaning is decided by people ([2.3](02-principles.md#23-people-decide-meaning)).
+
+| Question | Decided with |
+|---|---|
+| Media: are images related to survey events through their metadata (time, location), by hand, or both – and how is a relation confirmed? | June – import of image metadata |
+| Which properties a field definition holds beyond [5.2](05-lifecycles.md#52-field-definitions): variable description (I-ADOPT), unit vocabulary, counting method, repeat counts, aggregation level | July – field-semantics dialog |
+| When is a count an occurrence with `individualCount`, and when a measurement of an event? | July – field-semantics dialog; September – exports |
+| Absence: is the confirmed meaning of zero enough, or must the survey event also state its scope (target taxa, reported absences) before an export states `absent`? | July – field-semantics dialog; September – exports |
+| Which survey types the MVP offers, and the survey type of the second dataset | October – tests with researchers and the second dataset |

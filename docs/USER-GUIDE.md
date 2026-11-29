@@ -2,7 +2,7 @@
 
 This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a rule file. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
 
-**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. How confirmations and revisions work is described in [project-driven RUNs](project-driven-run.md).
+**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. What the commands guarantee is defined in the [FAIRmorph Specification v0.1](spec/README.md), in particular [rule file, confirmation and RUN](spec/05-lifecycles.md).
 
 ## 1. Prepare and import a small CSV
 
@@ -244,7 +244,48 @@ Use the `run_id` of the RUN made with the changed rule file. The export uses the
 
 `exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, describes each step by its purpose and names the FAIRmorph Engine version as `software`. It does not name the person who confirmed a decision. Because both count fields have the confirmed meaning of zero `absence`, the export adds `occurrenceStatus`: `absent` where the count is `0`, `present` above. A count from a field with another meaning of zero gets no status, and the result of `export-dwca` says so in `derived_terms`. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
 
-## 5. Which workflow should I use?
+## 5. Change the answer about a field
+
+Every answer about a field is a revision of the rule file. Before answering, `inspect-field` reports what the source column holds – the number of cells, empty cells, cells holding zero and sample values. It offers no suggested answer and changes nothing:
+
+```bash
+fairmorph-engine inspect-field --project ./survey.fairmorph --rules-sha256 RULES_SHA256 --field survey/oak_count
+```
+
+Use the `rules_sha256` of the selected rule file. For `oak_count` it reports 3 cells, 1 empty and 1 zero.
+
+Suppose the answer is that an empty `oak_count` cell means that no oaks were present. Write the field definition with that answer to `oak-answer.json`. The empty cell is no longer a missing-value token (`"missingValues": []`; without the property, `""` is missing by default) but a **conversion** with the value it stands for and the meaning that justifies it. A token is either missing or converted, never both; conversions are supported for number fields.
+
+```json
+{
+  "resource": "survey",
+  "name": "oak_count",
+  "type": "integer",
+  "description": "Number of oak trees counted at the site",
+  "constraints": {"minimum": 0},
+  "missingValues": [],
+  "fairmorph": {
+    "status": "defined",
+    "counting_unit": "tree",
+    "zero_meaning": "absence",
+    "conversions": {"": {"value": 0, "meaning": "no oaks were present"}}
+  }
+}
+```
+
+```bash
+fairmorph-engine revise-field --project ./survey.fairmorph --rules-sha256 RULES_SHA256 --definition ./oak-answer.json
+fairmorph-engine select-rules --project ./survey.fairmorph --rules-sha256 NEW_RULES_SHA256
+fairmorph-engine run --project ./survey.fairmorph
+fairmorph-engine confirm-rules --project ./survey.fairmorph --rules-sha256 NEW_RULES_SHA256 --confirmed-by example-curator --field survey/oak_count
+fairmorph-engine run --project ./survey.fairmorph
+```
+
+`revise-field` writes a new rule file that names the previous one as `parent_sha256` and returns its `rules_sha256` (`NEW_RULES_SHA256`); the previous rule file is unchanged. Only `oak_count` has a new revision: the rule set and `pine_count` keep their revisions and their confirmations. The first `run` therefore stops with `approval_required` for `survey/oak_count` alone; after the field is confirmed, the RUN publishes 6 rows instead of 5 and reports `"changed": 1`. `show-run` lists that one change: source row 4, column `oak_count`, empty before and `0` after, with the field revision as its rule.
+
+The earlier RUNs stay as they were. `list-runs` lists every RUN with its rule file and the field revisions it used, so the RUNs with different answers can be told apart. Changing the answer again repeats these steps.
+
+## 6. Which workflow should I use?
 
 | Goal | Entry point | What it demonstrates |
 | --- | --- | --- |
@@ -252,10 +293,11 @@ Use the `run_id` of the RUN made with the changed rule file. The export uses the
 | Reproducible processing | `register-rules`, `select-rules`, `confirm-rules`, `run` | Confirmed field definitions and steps, immutable RUN, value-level audit |
 | Data Package | `export-package` | Output tables of one verified RUN as CSV with a Data Package descriptor |
 | Darwin Core Archive with EML | `mappings.dwca` in the rule file, approved dataset metadata, `export-dwca` | Archive and EML derived from one verified RUN; EML `methods` names the RUN and the answer revisions |
+| Change an answer | `inspect-field`, `revise-field`, `confirm-rules --field` | A new field revision; only that field is confirmed again; each converted cell is in the audit |
 
-For revisions and confirmations follow [project-driven RUNs](project-driven-run.md), [contracts](DATA-CONTRACTS.md) and the [API reference](API-REFERENCE.md).
+Commands and options: [API reference](API-REFERENCE.md). Rules for revisions, confirmations and RUNs: [specification chapter 5](spec/05-lifecycles.md); contracts: [chapter 7](spec/07-contracts.md); exports: [chapter 8](spec/08-exports.md).
 
-## 6. Common failures and operational limits
+## 7. Common failures and operational limits
 
 - **Changed input:** Import the new bytes as a *new* source and bind the rule file to its `resource_id`. Do not rewrite a stored original.
 - **Rule file validation error:** Check operator names, parameters, field names against the original CSV header, that every step has a `purpose`, that `uses` names defined fields, and that every published output is produced by a step.
@@ -265,6 +307,6 @@ For revisions and confirmations follow [project-driven RUNs](project-driven-run.
 - **Failed or interrupted RUN:** Do not delete partially written project state manually. Follow [RUN recovery](RUN-RECOVERY.md) and inspect `verify-project` / `reconcile-runs`.
 - **Scientific interpretation:** A technically correct output is not a scientifically endorsed dataset or a permission to publish it.
 
-## 7. Independent real-data evidence
+## 8. Independent real-data evidence
 
 For the pinned CS-PHOC research census reference, see the external [FAIRmorph validations reproduction and results guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). There the Engine's commands turn the published CS-PHOC files into a Darwin Core Archive, which is compared term by term with the one the authors published. It does **not** test the Workbench or give scientific approval of the prepared field descriptions.
