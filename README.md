@@ -14,7 +14,7 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 | --- | --- | --- |
 | Import | Demonstrated | Original files are stored byte for byte in a SHA-256-addressed project store. |
 | Transform | Demonstrated | Declarative steps (Polars) produce verified RUNs with Parquet results. |
-| Review | Demonstrated | Rule files with field definitions (type, limits, missing values) and steps; nothing runs before a person confirms them. Entity projections, profiles and metadata are confirmed separately. |
+| Review | Demonstrated | Rule files with field definitions (type, limits, missing values) and steps; nothing runs before a person confirms them. Dataset metadata is approved separately. |
 | Audit | Demonstrated | Each RUN records every changed, rejected and out-of-limit value with file, row and column, plus its inputs, confirmations and checksums; integrity checks detect changes. |
 | Export | Partial | Data Package from a verified RUN; separate EML and Darwin Core Archive adapters. |
 | Frictionless validation, Excel and image metadata import | Planned | Part of the funded development phase. |
@@ -40,7 +40,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 - **[Installation](INSTALL.md)** — setup, verification and platform notes
 - **[User guide](docs/USER-GUIDE.md)** — first complete workflow from CSV to verified RUN
 - **[Documentation index](docs/README.md)** — choose the right guide
-- **[Generic project pipelines](docs/project-driven-run.md)** — declarative pipelines, field semantics, entity profiles and relations
+- **[Project-driven RUNs](docs/project-driven-run.md)** — rule file revisions, confirmations and RUNs
 - **[CLI and Python API](docs/API-REFERENCE.md)** — commands and interfaces
 - **[Architecture](docs/ARCHITECTURE.md)** and **[data contracts](docs/DATA-CONTRACTS.md)** — project layout, identities and JSON Schema contracts
 - **[Operations and tests](docs/OPERATIONS.md)** — CI, verification and recovery

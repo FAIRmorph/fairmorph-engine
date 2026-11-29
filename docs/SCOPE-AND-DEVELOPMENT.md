@@ -5,7 +5,7 @@
 ## Binding principles before a stable public release
 
 1. **Build a verifiable vertical proof of concept, not an entire product.** The scope is an inspectable, reproducible path from imported source data through explicit decisions and a verified RUN. Comprehensive UI workflows, user roles, installation bundles, scalability, signatures, migration support and production-grade operational durability are not implied.
-2. **Preserve the scientific and technical boundaries.** Original source bytes are immutable; physical source identity is distinct from scientific interpretation. Scientific field definitions and domain mappings require explicit review before semantic use. Null and numerical zero remain distinct. Actual entity/schema/relationship revisions and RUN snapshots are version-pinned and verifiable. Do not invent fields, ecological interpretations or publication approvals from a successful import or pipeline run.
+2. **Preserve the scientific and technical boundaries.** Original source bytes are immutable; physical source identity is distinct from scientific interpretation. Field definitions require explicit confirmation before they are applied. Null and numerical zero remain distinct. Rule file revisions, confirmations and RUN snapshots are version-pinned and verifiable. Do not invent fields, ecological interpretations or publication approvals from a successful import or pipeline run.
 3. **Experimental formats may evolve before 1.0.** Changes to PoC APIs, configuration schemas and project layout do not require legacy compatibility, but they must be made consistently across code, schemas, tests, examples and documentation. Do not silently overwrite completed source objects, approved revisions or historical RUN evidence. Any future production compatibility policy must be established explicitly.
 
 These principles govern implementation expectations, **not an automated certification of an entire scientific dataset**.
@@ -15,11 +15,10 @@ These principles govern implementation expectations, **not an automated certific
 | Area | Implemented in the current PoC | Not established |
 | --- | --- | --- |
 | Source import and project catalog | Local content-addressed source storage, resource identity, SQLite catalog and verified RUN/2 | Production backup, concurrent writers and power-loss durability |
-| Field semantics and entity projections | Versioned SourceFieldDefinitions, explicit review events, confirmed entity projections and current revision identity | Complete scientific validation and all Workbench interviews |
-| Entity materialization | Selected SamplingEvent, Occurrence and MeasurementOrFact pipelines under explicit approved bindings | Execution of all possible ecological Entity types |
+| Field definitions | Rule files with Table Schema field definitions (type, limits, missing values, meaning), append-only confirmations per field and rule set revision; only confirmed fields are applied | The guided field dialog in the Workbench; complete scientific validation |
+| Domain model | Not part of the current Engine | Entities such as events, occurrences and measurements with mappings derived from confirmed answers (funded phase) |
 | Audit | Every changed, rejected and out-of-limit value with source object, row and column; counts per field and step | Test reports for people; filtering and paging large audits |
-| Relations | Four scoped typed assertion predicates with append-only assert/replace/retract and historical RUN snapshots | Complete domain relation vocabulary and rich temporal/spatial review |
-| Schema profiles and metadata | Local schema registry, approved exact profile bindings, revisioned metadata evidence | Complete domain profiles, spatial specialist validation and comprehensive metadata UX |
+| Dataset metadata | Revisioned dataset title with separate approval, pinned by each RUN | Complete EML metadata and its Workbench dialog |
 | Publication | Verified Data Package path and separate EML/DwC-A adapters with profile, projection and integrity preflight | Generalized one-command publication, publisher-certified products, native PANGAEA/GeoJSON exports |
 
 ### Tested evidence and its proper interpretation
@@ -30,7 +29,7 @@ Separately, [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-valid
 
 ## Prototype compatibility and review implications
 
-Engine registry approvals are **explicit, revision-bound actions**; an unreviewed draft or project-user discussion is not an approved scientific record. A `verified` project status proves the defined integrity checks passed, not that a biologist signed off the interpretation. A schema-valid DwC-A or EML document is not automatically publication-ready.
+Engine confirmations are **explicit, revision-bound actions**; an unreviewed draft or project-user discussion is not an approved scientific record. A `verified` project status proves the defined integrity checks passed, not that a biologist signed off the interpretation. A schema-valid DwC-A or EML document is not automatically publication-ready.
 
 FAIRmorph has **no AI runtime requirement**. Source-field descriptions may come from user-confirmed or documented sources. Any AI-assisted description supplied for a specific validation experiment must be labelled truthfully as derivative provenance; it does not introduce an AI feature into the Engine.
 

@@ -2,7 +2,7 @@
 
 ## 1. Contract model
 
-FAIRmorph separates **physical input representation** (CSV/JSON/Parquet), **scientific semantics** (field definitions), **transformation decisions** (rule files), **execution evidence** (RUN) and **publication decisions** (profiles, metadata, projections). Each layer is validated separately. Schema validity does not imply scientific correctness or review approval.
+FAIRmorph separates **physical input representation** (CSV/JSON/Parquet), **field meanings and transformation decisions** (rule files), **execution evidence** (RUN) and **publication decisions** (profiles, metadata, projections). Each layer is validated separately. Schema validity does not imply scientific correctness or review approval.
 
 ## 2. Versioned JSON Schemas
 
@@ -10,11 +10,11 @@ All contracts are located in `src/fairmorph_engine/contracts/` and are packaged 
 
 | Contract | Purpose |
 | --- | --- |
-| `SourceFieldDefinition.schema.json` | Field semantics and revision content |
 | `import.schema.json` | Immutable source import evidence |
 | `virtual-package.schema.json` | Virtual package resource references |
 | `rules.schema.json` | Rule file: field definitions (Table Schema with a `fairmorph` extension), steps with purpose and allowlisted operators |
 | `run-v2.schema.json` | RUN/2 manifest, status and artifact declarations |
+| `dataset-metadata.schema.json`, `dataset-metadata-approval.schema.json` | Dataset metadata draft and its separate approval |
 | `publication-profile.schema.json` | Publication intent and output formats |
 | `publication-projection.schema.json` | Publication table and column projection |
 | `publication-integrity.schema.json` | Publication identifiers and integrity rules |
@@ -23,7 +23,7 @@ All contracts are located in `src/fairmorph_engine/contracts/` and are packaged 
 
 ## 3. Rule files
 
-A rule file (`schema_version = fairmorph.rules/1`) declares `resources` (each name bound to one imported `resource_id` and its format), `fields`, `steps` and the published `outputs`, optionally `entities` and `profile_bindings`.
+A rule file (`schema_version = fairmorph.rules/1`) declares `resources` (each name bound to one imported `resource_id` and its format), `fields`, `steps` and the published `outputs`. Field definitions exist only in rule files.
 
 - **Fields** are Table Schema field descriptors (`name`, `type` – `string`, `integer`, `number`, `boolean` or `date` –, `description`, `constraints`, `missingValues`) bound to a resource, with a `fairmorph` object for the status (`defined` or `unresolved`), unit or counting unit, meaning of zero, meaning of each missing-value token, basis and the origin of a suggestion. A field is addressed as `<resource>/<name>`; its revision is the SHA-256 of its canonical definition.
 - **Steps** use only the allowlisted operators `table.select/1`, `table.filter/1`, `table.join/1`, `table.unpivot/1`, `table.derive/1` and `table.distinct/1`; every step states its `purpose` and the fields it `uses`. The Engine executes no user code.
@@ -41,11 +41,9 @@ Named output Parquet tables are published. The audit has two artefacts:
 - `audit/values.parquet`: one row per changed value, rejected value (not convertible to the field type; held as missing in the result) and finding (outside a confirmed limit; kept unchanged), with `kind`, `rule` (`field:<key>` or `step:<id>`), `rule_revision`, `source_object` (SHA-256), `source_row` (row in the source file, header = 1), `source_column`, `before_json`, `after_json` and `message`. Values passed through unchanged have no entry.
 - `audit/summary.json`: per field the values read, missing, valid, rejected and findings and whether the field was confirmed; per step the rows in and out, records left out and changed values; the published outputs.
 
-`inputs.snapshot.json` pins the source objects and the confirmations the RUN relied on; on entity rule files it also freezes confirmed SourceFieldDefinition evidence, the versioned relation snapshot, the approved domain and envelope schema IDs, versions and hashes, and an optional curated metadata revision snapshot. `configuration.snapshot.json` holds the rule file. `verify-project` replays the rule file and verifies outputs, audit and these frozen dependencies.
+`inputs.snapshot.json` pins the source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision. `configuration.snapshot.json` holds the rule file. `verify-project` replays the rule file and verifies outputs, audit and these frozen dependencies.
 
-**Semantic Entity profile rule:** `entities` without a full approved `profile_bindings` set is rejected during registration. Technical rule files can remain unprofiled. The local `profile-bundle.v012.json` contains eight v0.8 domain schema drafts plus an offline metadata-envelope with embedded provenance `$defs`. Canonical schema hashes of this bundle are not automatically byte-equal to separately published schema files.
-
-RUN/2 verification checks source and registry references in addition to artifact bytes. Checksums alone cannot establish scientific validity.
+RUN/2 verification checks source and confirmation references in addition to artifact bytes. Checksums alone cannot establish scientific validity.
 
 ## 5. Data Package
 
@@ -68,4 +66,4 @@ Adapters neither infer scientific taxonomy nor publish to an external service.
 
 ## 7. Versioning and compatibility
 
-Schema versions, transformation versions and documentation revisions are independent of the Python package version. The current vertical PoC uses `fairmorph.poc.run/2`. **There is no backward-compatibility or migration obligation for experimental PoC artifacts before a stable public release**. Every new change must update code, contracts, tests and documentation **forward-consistently**; completed valid RUN evidence and immutable source objects must not be silently rewritten. The local schema registry can add profile kinds without automatically migrating the SQLite core. See [scope and development policy](SCOPE-AND-DEVELOPMENT.md).
+Schema versions, transformation versions and documentation revisions are independent of the Python package version. The current vertical PoC uses `fairmorph.poc.run/2`. **There is no backward-compatibility or migration obligation for experimental PoC artifacts before a stable public release**. Every new change must update code, contracts, tests and documentation **forward-consistently**; completed valid RUN evidence and immutable source objects must not be silently rewritten. See [scope and development policy](SCOPE-AND-DEVELOPMENT.md).

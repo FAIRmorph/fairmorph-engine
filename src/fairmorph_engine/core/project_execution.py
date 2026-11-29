@@ -39,10 +39,6 @@ def select_project_rules(project: Path, rules_sha256: str) -> dict:
     from fairmorph_engine.core.pipeline_run import load_pipeline, resolve_resources
 
     config = load_pipeline(project, rules_sha256)
-    if "entities" in config:
-        from fairmorph_engine.core.entity_projection import require_confirmation
-
-        require_confirmation(project, rules_sha256)
     resolve_resources(project, config)
     path, descriptor = _project_descriptor(project)
     descriptor["active_rules_sha256"] = rules_sha256

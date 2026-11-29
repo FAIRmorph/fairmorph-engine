@@ -98,22 +98,8 @@ def test_defined_field_must_exist_in_header(tmp_path):
         _read(tmp_path, "a\n1\n", _field("v", "integer"))
 
 
-@pytest.mark.parametrize(
-    ("field", "error"),
-    [
-        ({**_field("v", "string"), "constraints": {"minimum": 0}}, "ordered type"),
-        ({**_field("v", "integer"), "description": None}, "description|None"),
-        (
-            {
-                **_field("v", "integer", missingValues=[""]),
-                "fairmorph": {"status": "defined", "missing_meanings": {"NA": "not counted"}},
-            },
-            "missing-value meaning",
-        ),
-    ],
-)
-def test_rule_file_rejects_inconsistent_field_definitions(field, error):
-    config = {
+def _rule_file(field):
+    return {
         "schema_version": "fairmorph.rules/1",
         "resources": {"t": {"resource_id": "r", "format": "csv"}},
         "fields": [field],
@@ -130,8 +116,32 @@ def test_rule_file_rejects_inconsistent_field_definitions(field, error):
         ],
         "outputs": ["o"],
     }
+
+
+@pytest.mark.parametrize(
+    ("field", "error"),
+    [
+        ({**_field("v", "string"), "constraints": {"minimum": 0}}, "ordered type"),
+        ({**_field("v", "integer"), "description": None}, "description|None"),
+        (
+            {
+                **_field("v", "integer", missingValues=[""]),
+                "fairmorph": {"status": "defined", "missing_meanings": {"NA": "not counted"}},
+            },
+            "missing-value meaning",
+        ),
+    ],
+)
+def test_rule_file_rejects_inconsistent_field_definitions(field, error):
     with pytest.raises(Exception, match=error):
-        validate_rules(config)
+        validate_rules(_rule_file(field))
+
+
+@pytest.mark.parametrize("key", ["entities", "profile_bindings"])
+def test_rule_file_has_no_entity_projection(key):
+    """Field definitions exist only in rule files; there is no second mapping mechanism."""
+    with pytest.raises(Exception, match="Additional properties"):
+        validate_rules({**_rule_file(_field("v", "integer")), key: {}})
 
 
 def test_blank_line_is_malformed_with_several_columns(tmp_path):

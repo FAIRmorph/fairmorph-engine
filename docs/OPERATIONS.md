@@ -31,7 +31,7 @@ Handled CLI operations emit a newline-delimited JSON `result` with `status: "suc
 
 **A verified RUN** means configured object, manifest, artifact and reference integrity checks passed. **It does not mean** source authors reviewed AI-added descriptions, ecological interpretation is correct, the user approved field semantics, or the output is publication-ready.
 
-Formal field review binds the decision to a particular immutable SourceFieldDefinition revision and identifiable reviewer. Entity projection approvals require actual approved definition/profile pins. An incomplete or unreviewed declaration can still be stored as a draft without being scientifically usable.
+A confirmation binds the decision to one immutable field revision or rule set revision and a named person. A field marked `unresolved` can be stored in a rule file but cannot be confirmed, and an unconfirmed field is not applied to the data.
 
 ## Interrupted RUNs and safe recovery
 

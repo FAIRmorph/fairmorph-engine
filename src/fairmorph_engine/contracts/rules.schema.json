@@ -39,9 +39,7 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {"$ref": "#/$defs/name"}
-    },
-    "entities": {"type": "object"},
-    "profile_bindings": {"type": "object"}
+    }
   },
   "$defs": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

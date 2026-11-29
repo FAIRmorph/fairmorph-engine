@@ -1,6 +1,6 @@
 # Project-driven RUNs
 
-This guide covers rule files with entity projections, profiles and relations; the [user guide](USER-GUIDE.md) shows a basic rule file. Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
+This guide explains how a project selects, confirms and runs a rule file; the [user guide](USER-GUIDE.md) shows a complete example. Data processing executes locally inside a project with imported, SHA-256-pinned original inputs.
 
 ## 1. How a project-driven run works
 
@@ -13,12 +13,7 @@ import-resource -> immutable source objects and resource IDs
        v
 rule file -> register-rules -> content-addressed rule file SHA-256
        |
-       +-- confirm-rules: rule set and field revisions
-       |
-       +-- optional semantic entity mappings require:
-       |      reviewed SourceFieldDefinitions
-       |      approved exact schema profile bindings
-       |      explicit confirm-projection decision
+       +-- confirm-rules: rule set revision and field revisions
        |
        v
 select-rules -> run -> immutable RUN/2
@@ -27,67 +22,31 @@ select-rules -> run -> immutable RUN/2
                                 verify-project
 ```
 
-The active selected configuration belongs to the **project**, not an arbitrary runtime `--config` value. The import and a **technical-only** DAG do not require biodiversity profiles or a scientific interpretation. Only explicitly declared supported operators execute.
+The active selected rule file belongs to the **project**, not an arbitrary runtime `--config` value. Only explicitly declared, allowlisted operators execute; the Engine runs no user code.
 
-## 2. Technical rule file and RUN evidence
+## 2. Rule file, confirmations and RUN evidence
 
-The [user guide](USER-GUIDE.md) shows a complete technical rule file with field definitions, its confirmation and a RUN. A technical rule file does not create domain entities, assert relations or approve scientific semantics.
+A rule file holds every decision a RUN depends on: resource bindings, field definitions (type, limits, missing values, meaning) and declarative steps. Field definitions exist only in rule files. A changed answer about a field is a new rule file revision that names its predecessor (`parent_sha256`); the field gets a new revision and needs a new confirmation, while unchanged fields and the rule set keep theirs.
+
+`run` stops with `code: approval_required` while the rule set or a field used by a step is unconfirmed, and names what is missing. Only confirmed field definitions are applied to the data.
 
 For each completed RUN/2 the Engine records:
 
 - `runs/<run-id>/manifest.json`: immutable output declarations, SHA-256 digests and integrity evidence.
-- `runs/<run-id>/inputs.snapshot.json`: pinned source objects and the confirmations the RUN relied on; `configuration.snapshot.json`: the rule file.
+- `runs/<run-id>/inputs.snapshot.json`: pinned source objects, the confirmations the RUN relied on and, if approved, the dataset metadata revision; `configuration.snapshot.json`: the rule file.
 - `runs/<run-id>/outputs/*.parquet`: named output tables.
 - `runs/<run-id>/audit/values.parquet`: every changed value, rejected value and finding with source object, source row and source column.
 - `runs/<run-id>/audit/summary.json`: counts per field and per step, the published outputs.
 
-## 3. Add scientific Entity projections only with explicit decisions
+A new RUN never changes an earlier one: after a changed answer, the earlier RUN and its audit stay as they were.
 
-A rule file can optionally declare `entities` such as `SamplingEvent`, `Occurrence` and `MeasurementOrFact`. This requires a more restrictive process.
+## 3. Dataset metadata
 
-1. Create versioned **SourceFieldDefinition** documents using the Engine's schema, one per relevant physical source field. Each declaration must reflect a source-backed meaning, missing-value policy and, where relevant, a count unit. Register via the Engine Registry's `define_field()` Python API.
-2. Review each specific immutable definition revision through `review_field(project, revision_id, reviewer, "approved")`. The reviewer is the **actual responsible confirming user**; the PoC does not enforce a separate second signer. `semantic_status: "defined"` and a substantive description are required. A draft does **not** satisfy the condition.
-3. Install and confirm supported schema profile contracts in the project, then request the exact approved pins:
-
-   ```bash
-   fairmorph-engine install-profile-contracts --project ./survey.fairmorph --confirmed-by researcher
-   fairmorph-engine profile-bindings --project ./survey.fairmorph --entities SamplingEvent,MeasurementOrFact
-   ```
-
-4. Include returned exact `schema_id`, `schema_version`, `schema_sha256` and source-definition `source_field_id` / `definition_revision_id` / `definition_sha256` in a new pipeline's `profile_bindings` and `entities` declarations. Reference [data contracts](DATA-CONTRACTS.md) and [API](API-REFERENCE.md) for supported fields and constraints.
-5. Register that **new** pipeline, explicitly confirm its scientific projection and execute it:
-
-   ```bash
-   fairmorph-engine register-rules --project ./survey.fairmorph --definition ./entity-rules.json
-   fairmorph-engine confirm-projection --project ./survey.fairmorph --rules-sha256 RULES_SHA256 --confirmed-by researcher
-   fairmorph-engine confirm-rules --project ./survey.fairmorph --rules-sha256 RULES_SHA256 --confirmed-by researcher
-   fairmorph-engine select-rules --project ./survey.fairmorph --rules-sha256 RULES_SHA256
-   fairmorph-engine run --project ./survey.fairmorph
-   fairmorph-engine verify-project --project ./survey.fairmorph
-   ```
-
-A source identifier and an Entity identifier are different concepts. For example, a survey window is not automatically identical to a location-specific published Event, and a numeric count does not automatically represent an individual biological Occurrence. Such target mappings must be supplied and reviewed.
-
-### Optional relations and curated metadata
-
-The PoC supports selected typed, append-only relations (`parent_event`, `event_occurrence`, `event_measurement`, `occurrence_measurement`) with a confirming user and source reference:
-
-```bash
-fairmorph-engine assert-relation --project ./survey.fairmorph \
-  --rules-sha256 RULES_SHA256 --predicate parent_event \
-  --subject-id e2 --object-id e1 --confirmed-by researcher \
-  --source-reference documented-survey-note
-
-fairmorph-engine show-relations --project ./survey.fairmorph --rules-sha256 RULES_SHA256
-```
-
-The example IDs are placeholders: they must correspond to actual Entity IDs in a confirmed pipeline. To change a relation, use `replace-relation` or `retract-relation`, not manual deletion. Historical RUN snapshots preserve past assertion states.
-
-Curated metadata is similarly versioned using `record-metadata` with explicit JSON attributes and field provenance; `show-metadata-snapshot` inspects current selections. The separate dataset-title revision workflow uses `stage-dataset-metadata`, `approve-dataset-metadata` and `show-dataset-metadata`. Staging and approval are intentionally separate; the UI cannot infer an approval from an edited field.
+The dataset title used for EML is revisioned separately with `stage-dataset-metadata`, `approve-dataset-metadata` and `show-dataset-metadata`. Staging and approval are intentionally separate; the Workbench cannot infer an approval from an edited field. A RUN pins the approved revision current at its start.
 
 ## 4. Interpret and troubleshoot a RUN
 
-A `verified` status establishes the configured integrity checks: source identity, expected artifact hashes, source references and recorded configuration. It does **not** establish that the scientific interpretation is correct or authorized for publication.
+A `verified` status establishes the configured integrity checks: source identity, expected artifact hashes, confirmations and recorded configuration. It does **not** establish that the scientific interpretation is correct or authorized for publication.
 
 If a project was interrupted, use [RUN recovery](RUN-RECOVERY.md); do not delete immutable source objects or completed RUNs. For an independently checked real-data example—including an explicit explanation of which work was generic Engine code versus dataset-specific test export code—see [CS-PHOC independent validation](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md).
 

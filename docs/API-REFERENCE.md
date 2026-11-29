@@ -10,23 +10,17 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | --- | --- | --- |
 | `init-project` | `--project PATH`, optional `--name TEXT` | Initialize project directories and SQLite |
 | `import-resource` | `--project PATH --source FILE --role ROLE` | Import unchanged bytes; return `resource_id` |
-| `register-rules` | `--project PATH --definition FILE` | Register a rule file (field definitions, steps, optional entity mappings); nothing is confirmed |
+| `register-rules` | `--project PATH --definition FILE` | Register a rule file (field definitions and steps); nothing is confirmed |
 | `show-rules` | `--project PATH --rules-sha256 HASH` | Show a rule file with the revision and confirmation of the rule set and every field |
 | `confirm-rules` | `--project PATH --rules-sha256 HASH --confirmed-by USER [--field RESOURCE/NAME ...]` | Confirm the rule set and all defined fields, or only the named fields |
-| `confirm-projection` | `--project PATH --rules-sha256 HASH --confirmed-by USER` | Confirm exact field-revision pins and entity projection as the responsible user |
-| `assert-relation` | `--project PATH --rules-sha256 HASH --predicate NAME --subject-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Register a user-confirmed append-only typed relation |
-| `replace-relation` | `--project PATH --rules-sha256 HASH --relation-id ID --object-id ID --confirmed-by USER --source-reference TEXT` | Replace the target via a new assertion |
-| `retract-relation` | `--project PATH --rules-sha256 HASH --relation-id ID --confirmed-by USER --source-reference TEXT` | Revoke current relation without erasing history |
-| `show-relations` | `--project PATH --rules-sha256 HASH` | Inspect current confirmed relation snapshot and profile pins |
-| `install-profile-contracts` | `--project PATH --confirmed-by USER` | Explicitly approve/install eight local domain schemas and the metadata envelope |
-| `profile-bindings` | `--project PATH --entities SamplingEvent,MeasurementOrFact` | Return verified schema ID, SemVer and SHA pins to put in a pipeline |
-| `record-metadata` | `--project PATH --rules-sha256 HASH --entity-type KIND --entity-id ID --attributes FILE --provenance FILE --source SOURCE --confirmed-by USER [--parent-revision-id ID]` | Append a reviewed domain metadata envelope revision |
-| `show-metadata-snapshot` | `--project PATH --rules-sha256 HASH` | Inspect active pinned metadata revisions |
 | `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
 | `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
 | `verify-project` | `--project PATH` | Read-only integrity and index checks |
 | `reconcile-runs` | `--project PATH` | Explicitly repair interrupted RUN publication |
+| `stage-dataset-metadata` | `--project PATH` | Register the project's dataset metadata draft as a new, unapproved revision |
+| `approve-dataset-metadata` | `--project PATH` | Approve the staged revision named in the project's approval file |
+| `show-dataset-metadata` | `--project PATH` | Show the current approved dataset metadata |
 | `handshake` | none | CLI/protocol capabilities |
 | `poc` | `fairmorph-engine poc --help` | Separate legacy PoC command, not the generic RUN/2 workflow |
 
@@ -42,12 +36,10 @@ The publication adapters are Python APIs; `cli.py` does not expose a complete pu
 - `connection(project: Path)`: SQLite connection with foreign keys enabled.
 - `update_index(project: Path, object_entry=None, package_id=None) -> None`: replace `project.json` through a temporary file; not transactional with SQLite.
 
-## 3. Versioned registry — `core.registry`
+## 3. Canonical JSON — `core.canonical`
 
-- `canonical_bytes(document: dict) -> bytes`: sorted, deterministic JSON encoding (not a formal RFC 8785 guarantee).
-- `digest(document: dict) -> str`: SHA-256 of the canonical bytes.
-- `define_field(project, resource_id, locator, definition, parent_revision_id=None) -> dict`: store an immutable schema-validated field revision.
-- `review_field(project, revision_id, reviewer, decision) -> dict`: record `approved` or `rejected` by the confirming user; no separate reviewer is required.
+- `canonical_bytes(document) -> bytes`: sorted, deterministic JSON encoding (not a formal RFC 8785 guarantee).
+- `digest(document) -> str`: SHA-256 of the canonical bytes; used for rule file, field and rule set revisions.
 
 ## 4. RUNs, exports and recovery
 
@@ -56,17 +48,16 @@ The publication adapters are Python APIs; `cli.py` does not expose a complete pu
 - `core.export.verify_project(project: Path) -> dict`: validate sources, imports, packages, indexed RUNs, SQLite references and exports; includes `completed_runs`, `exports`, `status`.
 - `core.run_recovery.reconcile_runs(project: Path) -> dict`: validate completed RUN directories and repair missing SQLite/JSON index entries; includes `recovered`, `pending`, `status`. **Never run concurrently with writers.**
 
-## 5. Reviewed source semantics and Entity projection
+## 5. Rule files and confirmations
 
-- `core.pipeline_run.register_pipeline(project, config) -> dict`: validate and store a rule file (and optional `entities`); returns `rules_sha256`.
+- `core.rules.register_rules(project, config) -> dict`: validate and store a rule file content-addressed; returns `rules_sha256`. `core.pipeline_run.register_pipeline` is the same entry point used by the CLI.
+- `core.rules.load_rules(project, sha) -> dict`: load a stored rule file and verify its checksum.
 - `core.rules.confirm(project, sha, confirmed_by, field_keys=None) -> dict`: confirm the rule set and all defined fields, or only the given fields.
 - `core.rules.approval_status(project, sha) -> dict`: revisions and confirmations of the rule set and every field.
-- `core.entity_projection.confirm_projection(project, sha, confirmed_by) -> dict`: validate the exact `SourceFieldDefinition` revisions and field provenance, then store one revision-bound user confirmation in SQLite.
-- `core.entity_projection.require_confirmation(project, sha) -> dict`: retrieve and validate the pinned confirmation/evidence.
-- `core.project_execution.select_project_rules(project, rules_sha256)`: select a rule file; with `entities` only a confirmed semantic projection.
-- `core.pipeline_run.execute_pipeline_run(project, sha, emit=...)`: produce RUN/2 materialized `SamplingEvent`, optional `Occurrence` and `MeasurementOrFact`, snapshots and checksums.
+- `core.project_execution.select_project_rules(project, rules_sha256)`: pin one registered rule file in `project.json`.
+- `core.pipeline_run.execute_pipeline_run(project, sha, emit=...)`: produce a RUN/2 with outputs, value audit, snapshots and checksums.
 
-This is a **vertical proof of concept**, not a complete production schema or publication adapter. The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See `docs/project-driven-run.md` and [generic project-driven RUN](project-driven-run.md).
+The `--confirmed-by` argument is a user identity, not a four-eyes or external-review requirement. See [project-driven RUNs](project-driven-run.md).
 
 ## 6. Field definitions and value audit
 
@@ -78,34 +69,14 @@ This is a **vertical proof of concept**, not a complete production schema or pub
 
 A value derived from several columns (for example a concatenated identifier) has no single source value; the summary counts such fields under `derived_fields` with `baseline: null`.
 
-## 7. Versioned domain relations
+## 7. Dataset metadata — `core.project_metadata`
 
-- `core.relation_assertions.relation_profile() -> dict`: load the installed, versioned `fairmorph.ecology.core/0.12-poc.1` predicate contract and content hash.
-- `assert_relation(project, pipeline_sha256, predicate, subject_entity_id, object_entity_id, confirmed_by, source_reference, *, source_kind="user_confirmed", valid_from=None, valid_to=None) -> dict`: append one user-confirmed typed relation.
-- `replace_relation(project, pipeline_sha256, relation_id, new_object_entity_id, confirmed_by, source_reference, *, source_kind="user_confirmed") -> dict`: append an assertion that supersedes the current assertion; the predicate and subject remain stable.
-- `retract_relation(project, pipeline_sha256, relation_id, confirmed_by, source_reference) -> dict`: append a revocation and remove the active pointer.
-- `relation_snapshot(project, pipeline_sha256, *, through_sequence=None, entity_frames=None) -> dict`: return a canonical, hash-pinned active assertion set as of the selected log sequence. The default is the current state.
+- `stage_dataset_metadata(project) -> dict`: read `configurations/drafts/dataset-metadata.json` and register an immutable, unapproved revision.
+- `approve_dataset_metadata(project) -> dict`: read the separate approval file and approve the staged revision it names.
+- `show_dataset_metadata(project) -> dict`: the current approved revision.
+- `dataset_metadata_snapshot(project, revision_sha256=None) -> dict | None`: the revision a RUN pins.
 
-SQLite stores the append-only assertion log and a transactionally maintained current projection. `execute_pipeline_run` embeds the relation snapshot in `inputs.snapshot.json`; `verify_pipeline_run` reconstructs the **historical** assertion state even after subsequent corrections. Only the declared entity kinds/predicates are supported in the vertical PoC; there is no mandatory reviewer separate from the user who confirms the relation. See [architecture](ARCHITECTURE.md).
-
-## 8. Approved domain-profile selection and metadata revisions
-
-- `core.domain_profiles.profile_bundle() -> dict`: resolve the installed offline JSON Schema Draft 2020-12 contracts from the locally versioned schema bundle.
-- `install_builtin_profiles(project, confirmed_by) -> dict`: explicitly approve/install eight v0.8 ecological domain schemas and the v0.8 metadata-envelope contract into the existing project schema registry.
-- `profile_bindings_for(project, entity_types) -> dict`: return a complete, explicitly pinned `profile_bindings` configuration fragment for previously approved schema versions.
-- `resolve_profiles(project, config) -> dict`: verify exact schema ID, version, SHA-256 and approval state; no automatic `latest` resolution or remote schema fetch.
-- `validate_entity_profiles(resolved, entity_frames)`: validate published semantic entity rows against the selected domain profile, separately from technical IDs and relation references.
-- `core.metadata_revisions.register_metadata_revision(project, pipeline_sha256, *, entity_type, entity_id, attributes, field_provenance, source, confirmed_by, parent_revision_id=None) -> dict`: append a single approved, validated metadata envelope for a real projected entity.
-- `metadata_snapshot(project, pipeline_sha256, *, through_sequence=None, entity_frames=None) -> dict`: resolve current or historically pinned metadata revision references and schema hashes.
-
-**Entity profile rule:** An Entity pipeline **must** have explicit approved `profile_bindings`; unprofiled Entity configurations are rejected rather than silently upgraded. Technical imports and purely technical DAG processing need no domain profile. No preexisting user RUNs require migration. `RUN/2` freezes the selected schema versions plus an optional set of explicitly curated metadata revisions. This does not duplicate all observations as SQLite rows. See [data contracts](DATA-CONTRACTS.md).
-
-## 9. Local schema registry — `core.schema_registry`
-
-- `register_schema(project, *, schema_id, schema_version, kind, schema, status="draft", reviewer=None) -> dict`: validate Draft 2020-12, reject remote references and persist immutable content under SHA-256. Kinds: `core`, `source`, `export`, `extension`.
-- `get_schema(project, *, schema_id, schema_version) -> tuple[dict, str]`: load only an exact version and verify its content pin.
-
-## 10. Publication APIs
+## 8. Publication APIs
 
 These functions consume **explicit external** profiles and metadata; they do not infer Darwin Core semantics.
 
@@ -123,6 +94,6 @@ These functions consume **explicit external** profiles and metadata; they do not
 
 A preflight or materialization result with `publication_ready: false` is not a final publication approval.
 
-## 11. Error handling
+## 9. Error handling
 
-Typical errors include `ValueError` (invalid pipelines, unapproved field revisions or projections, integrity failures), `OSError` (filesystem), SQLite exceptions, JSON Schema `ValidationError` and missing optional processing dependencies. Integrations should inspect `result` events, avoid manual edits to RUNs, and use recovery only after stopping writers.
+Typical errors include `ValueError` (invalid rule files, unconfirmed revisions, integrity failures), `OSError` (filesystem), SQLite exceptions, JSON Schema `ValidationError` and missing optional processing dependencies. Integrations should inspect `result` events, avoid manual edits to RUNs, and use recovery only after stopping writers.

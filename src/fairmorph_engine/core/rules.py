@@ -10,14 +10,13 @@ Revisions:
 - the rule file revision is the SHA-256 of the canonical file;
 - a field revision is the SHA-256 of one canonical field definition;
 - the rule set revision is the SHA-256 of the file without fields, title and
-  parent, i.e. the steps, bindings, outputs and projections.
+  parent, i.e. the resource bindings, steps and outputs.
 
 A confirmation names a person, a time and either one field revision or one rule
 set revision. Confirmations therefore carry over to later rule files that contain
 the same revision.
 """
 
-import hashlib
 import json
 import re
 import uuid
@@ -26,7 +25,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from fairmorph_engine.core.registry import canonical_bytes
+from fairmorph_engine.core.canonical import digest
 from fairmorph_engine.core.sqlite_connection import connect
 
 SCHEMA_VERSION = "fairmorph.rules/1"
@@ -41,7 +40,7 @@ class ApprovalRequired(ValueError):
 
 
 def sha256(document) -> str:
-    return hashlib.sha256(canonical_bytes(document)).hexdigest()
+    return digest(document)
 
 
 def field_key(field: dict) -> str:
