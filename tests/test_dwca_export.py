@@ -9,6 +9,7 @@ import pytest
 from lxml import etree
 from typer.testing import CliRunner
 
+from fairmorph_engine import __version__
 from fairmorph_engine.cli import app
 from fairmorph_engine.core.dwca_export import EML_XSD, export_dwca
 from fairmorph_engine.core.export import verify_project
@@ -238,7 +239,7 @@ def test_archive_holds_mapped_tables_meta_xml_and_valid_eml(tmp_path):
     software = eml.xpath("//methods/methodStep/software")
     assert len(software) == 1
     assert software[0].findtext("title") == "FAIRmorph Engine"
-    assert software[0].findtext("version") == "0.1.0"
+    assert software[0].findtext("version") == __version__
     assert software[0].findtext("licenseURL") == "https://www.apache.org/licenses/LICENSE-2.0"
 
     verified = verify_project(project)
