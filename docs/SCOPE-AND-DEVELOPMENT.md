@@ -25,7 +25,7 @@ These principles govern implementation expectations, **not an automated certific
 
 The Engine's automated suite exercises generic behavior with synthetic inputs. See [operations and CI](OPERATIONS.md) for commands and the current CI. A test-pass count from an older commit must **not** be represented as the complete current test suite.
 
-Separately, [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations) reproduces a **pinned** Engine revision on genuine CS-PHOC research CSVs. Its [independent reviewer guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) reports results and limits. In that test, the generic Engine executes a verified tabular RUN; **dataset-specific code in the validations repository**, not the Engine's generic publication adapter, creates the three test outputs. The Workbench is not exercised in this evidence.
+Separately, [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations) reproduces a **pinned** Engine revision on genuine CS-PHOC research CSVs. Its [independent reviewer guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) reports results and limits. In that test the Engine's own commands produce the RUN and the Darwin Core Archive; the validation code only drives the CLI, recounts the original files and compares the archive with the one the authors published. The Workbench is not exercised in this evidence.
 
 ## Prototype compatibility and review implications
 

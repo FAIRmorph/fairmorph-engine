@@ -210,11 +210,38 @@ A Darwin Core Archive needs two further decisions: which output columns are whic
 }}}
 ```
 
-The mapping belongs to the rule set revision, so the changed rule file needs a new `confirm-rules` before it runs. The second decision is the dataset metadata: write `configurations/drafts/dataset-metadata.json` with `title`, `creators` and `contacts` (each with at least a `surname`) and optionally `abstract`, `language` and `license`, then `stage-dataset-metadata`, write the approval file and `approve-dataset-metadata` (see [project-driven RUNs](project-driven-run.md)). Then:
+The mapping belongs to the rule set revision, so the changed rule file needs a new `confirm-rules` before it runs. Register, select, confirm and run the changed rule file as in section 3.
+
+The second decision is the dataset metadata. Create the folder `survey.fairmorph/configurations/drafts/` and write `dataset-metadata.json` there: `title` (5–255 characters), `creators` and `contacts` (each with at least a `surname`), optionally `abstract`, `language` and `license`; `parent_revision_sha256` is `null` for the first revision.
+
+```json
+{
+  "schema_version": "fairmorph.dataset-metadata/1",
+  "parent_revision_sha256": null,
+  "title": "Example survey",
+  "creators": [{"surname": "Example"}],
+  "contacts": [{"surname": "Example"}]
+}
+```
+
+`stage-dataset-metadata` registers it as an unapproved revision and returns its `revision_sha256`. Approving it is a separate decision: write `dataset-metadata-approval.json` in the same folder and call `approve-dataset-metadata`.
+
+```json
+{
+  "schema_version": "fairmorph.dataset-metadata-approval/1",
+  "revision_sha256": "REVISION_SHA256",
+  "decision": "approve",
+  "confirmed_by": "example-curator"
+}
+```
 
 ```bash
+fairmorph-engine stage-dataset-metadata --project ./survey.fairmorph
+fairmorph-engine approve-dataset-metadata --project ./survey.fairmorph
 fairmorph-engine export-dwca --project ./survey.fairmorph --run-id RUN_ID
 ```
+
+Use the `run_id` of the RUN made with the changed rule file. The export uses the dataset metadata approved at export time.
 
 `exports/<export-id>/package/dwca.zip` contains `occurrence.csv`, `meta.xml` and `eml.xml`. The EML `methods` section names the RUN, the rule file and the answer revision of every confirmed field with its counts, describes each step by its purpose and names the FAIRmorph Engine version as `software`. It does not name the person who confirmed a decision. Because both count fields have the confirmed meaning of zero `absence`, the export adds `occurrenceStatus`: `absent` where the count is `0`, `present` above. A count from a field with another meaning of zero gets no status, and the result of `export-dwca` says so in `derived_terms`. `eml.xml` and `meta.xml` are validated against their official schemas; the archive is not checked against a GBIF profile.
 
@@ -241,4 +268,4 @@ For revisions and confirmations follow [project-driven RUNs](project-driven-run.
 
 ## 7. Independent real-data evidence
 
-For the pinned CS-PHOC research census reference, see the external [FAIRmorph validations reproduction and results guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). That repository validates real source bytes, the generic Engine RUN and **dataset-specific test exports** with an independent file audit. It does **not** demonstrate a fully operational Workbench, generic PANGAEA/GeoJSON publication, or formal scientific approval of the imported field descriptions.
+For the pinned CS-PHOC research census reference, see the external [FAIRmorph validations reproduction and results guide](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). There the Engine's commands turn the published CS-PHOC files into a Darwin Core Archive, which is compared term by term with the one the authors published. It does **not** test the Workbench or give scientific approval of the prepared field descriptions.
