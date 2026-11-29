@@ -1,0 +1,139 @@
+"""Field definitions: Table Schema types, missing values and limits on original cells."""
+
+import pytest
+
+from fairmorph_engine.core.field_values import read_source
+from fairmorph_engine.core.rules import validate_rules
+
+
+def _field(name, field_type, **extra):
+    return {
+        "resource": "t",
+        "name": name,
+        "type": field_type,
+        "description": "Test field",
+        **extra,
+        "fairmorph": {"status": "defined"},
+    }
+
+
+def _read(tmp_path, text, *fields):
+    path = tmp_path / "t.csv"
+    path.write_text(text, encoding="utf-8")
+    return read_source("t", path, "csv", list(fields), "0" * 64)
+
+
+def _kinds(entries):
+    return [(e["kind"], e["source_row"], e["message"]) for e in entries]
+
+
+@pytest.mark.parametrize(
+    ("field_type", "cells", "values", "rejected_rows"),
+    [
+        ("integer", ["007", "+3", "1.0", "x"], [7, 3, None, None], [4, 5]),
+        ("number", ["1.5", "2", "NaN", " 1"], [1.5, 2.0, None, None], [4, 5]),
+        ("boolean", ["true", "0", "yes", "FALSE"], [True, False, None, False], [4]),
+        ("string", ["007", " a ", "x", "-"], ["007", " a ", "x", "-"], []),
+    ],
+)
+def test_types_convert_or_reject_original_cells(tmp_path, field_type, cells, values, rejected_rows):
+    text = "v\n" + "\n".join(f'"{cell}"' for cell in cells) + "\n"
+    frame, entries, summary = _read(tmp_path, text, _field("v", field_type))
+    assert frame["v"].to_list() == values
+    assert [e["source_row"] for e in entries if e["kind"] == "rejected"] == rejected_rows
+    assert summary[0]["rejected"] == len(rejected_rows)
+
+
+def test_missing_tokens_are_missing_not_rejected(tmp_path):
+    frame, entries, summary = _read(
+        tmp_path, "v\n1\nNA\n\n", _field("v", "integer", missingValues=["", "NA"])
+    )
+    assert frame["v"].to_list() == [1, None, None]
+    assert entries == []
+    assert summary[0]["missing"] == 2
+
+
+def test_empty_cell_is_a_value_when_not_declared_missing(tmp_path):
+    frame, entries, _ = _read(tmp_path, 'v\na\n""\n', _field("v", "string", missingValues=[]))
+    assert frame["v"].to_list() == ["a", ""]
+    assert entries == []
+
+
+def test_limits_are_findings_and_never_change_values(tmp_path):
+    field = _field(
+        "v",
+        "integer",
+        constraints={"minimum": 0, "maximum": 10, "enum": [0, 1, 20], "unique": True},
+    )
+    frame, entries, summary = _read(tmp_path, "v\n1\n20\n1\n-1\n", field)
+    assert frame["v"].to_list() == [1, 20, 1, -1]
+    assert _kinds(entries) == [
+        ("finding", 3, "above maximum 10"),
+        ("finding", 5, "below minimum 0"),
+        ("finding", 5, "not an allowed value"),
+        ("finding", 2, "value is not unique"),
+        ("finding", 4, "value is not unique"),
+    ]
+    assert summary[0]["findings"] == 5
+
+
+def test_required_pattern_and_date_limits(tmp_path):
+    fields = [
+        _field("code", "string", constraints={"pattern": "[A-Z]{2}", "required": True}),
+        _field("day", "date", constraints={"minimum": "2020-01-01"}),
+    ]
+    _, entries, _ = _read(
+        tmp_path, "code,day\nAB,2021-05-01\nab,2019-12-31\n,2020-02-30\n", *fields
+    )
+    assert _kinds(entries) == [
+        ("finding", 3, "does not match pattern [A-Z]{2}"),
+        ("finding", 4, "required value is missing"),
+        ("finding", 3, "below minimum 2020-01-01"),
+        ("rejected", 4, "not a valid date"),
+    ]
+
+
+def test_defined_field_must_exist_in_header(tmp_path):
+    with pytest.raises(ValueError, match="not in the source header"):
+        _read(tmp_path, "a\n1\n", _field("v", "integer"))
+
+
+@pytest.mark.parametrize(
+    ("field", "error"),
+    [
+        ({**_field("v", "string"), "constraints": {"minimum": 0}}, "ordered type"),
+        ({**_field("v", "integer"), "description": None}, "description|None"),
+        (
+            {
+                **_field("v", "integer", missingValues=[""]),
+                "fairmorph": {"status": "defined", "missing_meanings": {"NA": "not counted"}},
+            },
+            "missing-value meaning",
+        ),
+    ],
+)
+def test_rule_file_rejects_inconsistent_field_definitions(field, error):
+    config = {
+        "schema_version": "fairmorph.rules/1",
+        "resources": {"t": {"resource_id": "r", "format": "csv"}},
+        "fields": [field],
+        "steps": [
+            {
+                "id": "s",
+                "operator": "table.select/1",
+                "inputs": ["t"],
+                "output": "o",
+                "parameters": {"columns": ["v"]},
+                "purpose": "keep v",
+                "uses": ["t/v"],
+            }
+        ],
+        "outputs": ["o"],
+    }
+    with pytest.raises(Exception, match=error):
+        validate_rules(config)
+
+
+def test_blank_line_is_malformed_with_several_columns(tmp_path):
+    with pytest.raises(ValueError, match="Malformed CSV row at line 3"):
+        _read(tmp_path, "a,b\n1,2\n\n3,4\n", _field("a", "integer"))

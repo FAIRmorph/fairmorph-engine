@@ -8,6 +8,7 @@ import pytest
 from fairmorph_engine.core import pipeline_run
 from fairmorph_engine.core.export import verify_project
 from fairmorph_engine.core.run_recovery import reconcile_runs
+from tests.rules_helper import register_confirmed
 
 
 def _prepare(tmp_path):
@@ -38,7 +39,7 @@ def _prepare(tmp_path):
         ],
         "outputs": ["observations"],
     }
-    sha = pipeline_run.register_pipeline(project, config)["pipeline_sha256"]
+    sha = register_confirmed(project, config)
     return project, sha
 
 

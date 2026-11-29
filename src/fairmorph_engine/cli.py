@@ -126,13 +126,106 @@ def reconcile_runs_command(
         raise typer.Exit(code=1) from error
 
 
-@app.command(name="run-pipeline")
-def run_pipeline_command(
+def _fail(error: Exception) -> None:
+    from fairmorph_engine.core.rules import ApprovalRequired
+
+    code = "approval_required" if isinstance(error, ApprovalRequired) else None
+    emit_event("result", status="error", message=str(error), **({"code": code} if code else {}))
+    raise typer.Exit(code=1) from error
+
+
+@app.command(name="register-rules")
+def register_rules_command(
+    project: Annotated[Path, typer.Option("--project")],
+    definition: Annotated[Path, typer.Option("--definition", help="Rule file (JSON) to register")],
+) -> None:
+    """Register a rule file content-addressed in the project; nothing is confirmed."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.pipeline_run import register_pipeline
+
+    try:
+        if not definition.is_file() or definition.is_symlink():
+            raise ValueError("Rule file must be a regular file")
+        config = json.loads(definition.read_text(encoding="utf-8"))
+        emit_event("result", status="success", data=register_pipeline(project, config))
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="select-rules")
+def select_rules_command(
+    project: Annotated[Path, typer.Option("--project")],
+    rules_sha256: Annotated[str, typer.Option("--rules-sha256")],
+) -> None:
+    """Pin one registered rule file in project.json."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.project_execution import select_project_rules
+
+    try:
+        emit_event("result", status="success", data=select_project_rules(project, rules_sha256))
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="show-rules")
+def show_rules_command(
+    project: Annotated[Path, typer.Option("--project")],
+    rules_sha256: Annotated[str, typer.Option("--rules-sha256")],
+) -> None:
+    """Show a rule file with the revision and confirmation of every field and the rule set."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.pipeline_run import load_pipeline
+    from fairmorph_engine.core.rules import approval_status
+
+    try:
+        config = load_pipeline(project, rules_sha256)
+        emit_event(
+            "result",
+            status="success",
+            data={
+                "rules": config,
+                "approval": approval_status(project, rules_sha256, config),
+            },
+        )
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="confirm-rules")
+def confirm_rules_command(
+    project: Annotated[Path, typer.Option("--project")],
+    rules_sha256: Annotated[str, typer.Option("--rules-sha256")],
+    confirmed_by: Annotated[str, typer.Option("--confirmed-by", help="Confirming person")],
+    field: Annotated[
+        list[str] | None,
+        typer.Option("--field", help="Confirm only this field (resource/name); repeatable"),
+    ] = None,
+) -> None:
+    """Confirm the rule set and all defined fields, or only the named fields."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.rules import confirm
+
+    try:
+        emit_event(
+            "result",
+            status="success",
+            data=confirm(project, rules_sha256, confirmed_by, field or None),
+        )
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="run")
+def run_command(
     project: Annotated[
-        Path, typer.Option("--project", help="Project with an explicitly selected pipeline")
+        Path, typer.Option("--project", help="Project with a selected, confirmed rule file")
     ] = Path("."),
 ) -> None:
-    """Execute the project's selected pipeline using the immutable RUN/2 publisher."""
+    """Execute the selected rule file and publish an immutable RUN/2 with its audit."""
     from jsonschema.exceptions import ValidationError
 
     from fairmorph_engine.core.project_execution import execute_project_run
@@ -140,55 +233,13 @@ def run_pipeline_command(
     try:
         execute_project_run(project, emit_event)
     except (ValueError, RuntimeError, OSError, KeyError, ImportError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
-@app.command(name="register-pipeline")
-def register_pipeline_command(
-    project: Annotated[Path, typer.Option("--project")],
-    definition: Annotated[
-        Path, typer.Option("--definition", help="Declarative pipeline JSON to register")
-    ],
-) -> None:
-    """Register a content-addressed pipeline configuration in the project."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.pipeline_run import register_pipeline
-
-    try:
-        if not definition.is_file() or definition.is_symlink():
-            raise ValueError("Pipeline definition must be a regular file")
-        config = json.loads(definition.read_text(encoding="utf-8"))
-        emit_event("result", status="success", data=register_pipeline(project, config))
-    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
-
-
-@app.command(name="select-pipeline")
-def select_pipeline_command(
-    project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
-) -> None:
-    """Bind the project to an immutable, explicitly declared DAG."""
-    from jsonschema.exceptions import ValidationError
-
-    from fairmorph_engine.core.project_execution import select_project_pipeline
-
-    try:
-        emit_event(
-            "result", status="success", data=select_project_pipeline(project, pipeline_sha256)
-        )
-    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
-        emit_event("result", status="error", message=str(error))
-        raise typer.Exit(code=1) from error
+        _fail(error)
 
 
 @app.command(name="confirm-projection")
 def confirm_projection_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
     confirmed_by: Annotated[str, typer.Option("--confirmed-by")],
 ) -> None:
     """Confirm version-pinned entity mappings as the responsible user."""
@@ -210,7 +261,7 @@ def confirm_projection_command(
 @app.command(name="assert-relation")
 def assert_relation_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
     predicate: Annotated[str, typer.Option("--predicate")],
     subject_id: Annotated[str, typer.Option("--subject-id")],
     object_id: Annotated[str, typer.Option("--object-id")],
@@ -241,7 +292,7 @@ def assert_relation_command(
 @app.command(name="replace-relation")
 def replace_relation_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
     relation_id: Annotated[str, typer.Option("--relation-id")],
     object_id: Annotated[str, typer.Option("--object-id")],
     confirmed_by: Annotated[str, typer.Option("--confirmed-by")],
@@ -270,7 +321,7 @@ def replace_relation_command(
 @app.command(name="retract-relation")
 def retract_relation_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
     relation_id: Annotated[str, typer.Option("--relation-id")],
     confirmed_by: Annotated[str, typer.Option("--confirmed-by")],
     source_reference: Annotated[str, typer.Option("--source-reference")],
@@ -297,7 +348,7 @@ def retract_relation_command(
 @app.command(name="show-relations")
 def show_relations_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
 ) -> None:
     """Show the pinned profile and current confirmed relations."""
     from jsonschema.exceptions import ValidationError
@@ -353,7 +404,7 @@ def profile_bindings_command(
 @app.command(name="record-metadata")
 def record_metadata_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
     entity_type: Annotated[str, typer.Option("--entity-type")],
     entity_id: Annotated[str, typer.Option("--entity-id")],
     attributes: Annotated[Path, typer.Option("--attributes")],
@@ -390,7 +441,7 @@ def record_metadata_command(
 @app.command(name="show-metadata-snapshot")
 def show_metadata_snapshot_command(
     project: Annotated[Path, typer.Option("--project")],
-    pipeline_sha256: Annotated[str, typer.Option("--pipeline-sha256")],
+    pipeline_sha256: Annotated[str, typer.Option("--rules-sha256")],
 ) -> None:
     """Inspect current metadata pins without rewriting any historical RUN."""
     from jsonschema.exceptions import ValidationError
@@ -469,9 +520,11 @@ def handshake() -> None:
                 "poc",
                 "init-project",
                 "import-resource",
-                "run-pipeline",
-                "register-pipeline",
-                "select-pipeline",
+                "register-rules",
+                "select-rules",
+                "show-rules",
+                "confirm-rules",
+                "run",
                 "confirm-projection",
                 "assert-relation",
                 "replace-relation",

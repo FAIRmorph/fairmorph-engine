@@ -1,14 +1,34 @@
-"""Sparse value-change audit for version-pinned declarative RUN/2 pipelines.
+"""Value-level audit of a RUN with source locations in original-file terms.
 
-Unchanged values and structural reshaping are reproducible from immutable inputs
-and the saved DAG. Only comparable *changed* values get per-row audit records.
+Every value a step changes is recorded with the source object, source row and
+source column it came from, the step and the rule file revision, and the values
+before and after. Values passed through unchanged get no entry; they are
+reproducible from the pinned originals and the rule file (spec 2.11).
+
+Each table carries ``__fm_row__<resource>`` columns with the source row of every
+record. The audit additionally tracks, per table and column, which source column
+a value comes from. After ``table.unpivot/1`` the source column of a value is the
+row's entry in the variable column.
 """
 
-import json
 import math
-from datetime import date, datetime
 
 import polars as pl
+
+from fairmorph_engine.core.field_values import json_value
+from fairmorph_engine.core.pipeline import LINEAGE_PREFIX, lineage_column
+
+VALUE_SCHEMA = {
+    "kind": pl.String,
+    "rule": pl.String,
+    "rule_revision": pl.String,
+    "source_object": pl.String,
+    "source_row": pl.Int64,
+    "source_column": pl.String,
+    "before_json": pl.String,
+    "after_json": pl.String,
+    "message": pl.String,
+}
 
 
 def _value_sources(expression: dict) -> set[str]:
@@ -26,7 +46,7 @@ def _value_sources(expression: dict) -> set[str]:
 
 
 def _equal(left, right) -> bool:
-    """Compare the actual value and its Python type; null != zero."""
+    """Compare value and Python type; missing is never equal to zero."""
     if left is None or right is None:
         return left is right
     if type(left) is not type(right):
@@ -36,101 +56,138 @@ def _equal(left, right) -> bool:
     return bool(left == right)
 
 
-def _json_value(value, dtype: pl.DataType) -> str:
-    """Retain null, scalar type and special values in an inspectable JSON cell."""
-    if value is None:
-        encoded = None
-    elif isinstance(value, float) and not math.isfinite(value):
-        encoded = {"non_finite": str(value)}
-    elif isinstance(value, (date, datetime)):
-        encoded = value.isoformat()
-    elif isinstance(value, bytes):
-        encoded = {"hex": value.hex()}
-    else:
-        encoded = value
-    return json.dumps(
-        {"dtype": str(dtype), "value": encoded},
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=str,
-        allow_nan=False,
-    )
-
-
-CHANGE_SCHEMA = {
-    "step_id": pl.String,
-    "operator": pl.String,
-    "input_table": pl.String,
-    "input_row_index": pl.Int64,
-    "input_column": pl.String,
-    "output_table": pl.String,
-    "output_row_index": pl.Int64,
-    "output_column": pl.String,
-    "before_json": pl.String,
-    "after_json": pl.String,
-}
+def _data_columns(frame: pl.DataFrame) -> list[str]:
+    return [name for name in frame.columns if not name.startswith(LINEAGE_PREFIX)]
 
 
 class ChangeAudit:
-    """Observe the actual DAG execution without duplicating source-cell lineage."""
+    """Observe the executed steps; collect changed values and per-step counts."""
 
-    def __init__(self):
+    def __init__(self, rules_sha256: str, resources: dict[str, pl.DataFrame], objects: dict):
+        self.rules_sha256 = rules_sha256
+        self.objects = objects
+        self.provenance = {
+            name: {column: ("column", name, column) for column in _data_columns(frame)}
+            for name, frame in resources.items()
+        }
         self.steps: list[dict] = []
-        self.changes: list[tuple] = []
+        self.entries: list[dict] = []
+
+    def _origin(self, table: dict, column: str):
+        return table.get(column)
+
+    def _locate(self, origin, frame: pl.DataFrame, index: int):
+        """Return (source object, source row, source column) of one cell, if known."""
+        if origin is None:
+            return None, None, None
+        if origin[0] == "variable":
+            _, variable, by_label = origin
+            label = frame.get_column(variable)[index]
+            origin = by_label.get(label)
+            if origin is None:
+                return None, None, None
+        _, resource, column = origin
+        lineage = lineage_column(resource)
+        row = frame.get_column(lineage)[index] if lineage in frame.columns else None
+        return self.objects.get(resource), row, column
 
     def observe(self, step: dict, inputs: list[pl.DataFrame], output: pl.DataFrame) -> None:
-        operation = step["operator"]
-        differences = 0
-        without_baseline = []
-        if operation == "table.derive/1":
+        operator = step["operator"]
+        params = step["parameters"]
+        source = self.provenance[step["inputs"][0]]
+        if operator in ("table.filter/1", "table.distinct/1"):
+            table = dict(source)
+        elif operator == "table.select/1":
+            table = {column: source.get(column) for column in params["columns"]}
+        elif operator == "table.join/1":
+            right = self.provenance[step["inputs"][1]]
+            table = dict(source)
+            for column, origin in right.items():
+                if column in params["keys"]:
+                    continue
+                table[f"{column}_right" if column in source else column] = origin
+        elif operator == "table.unpivot/1":
+            table = {column: source.get(column) for column in params["identifiers"]}
+            table[params["variable"]] = None
+            by_label = {}
+            for column in params["columns"]:
+                origin = source.get(column)
+                if origin is not None and origin[0] == "column":
+                    by_label[column] = origin
+            table[params["value"]] = ("variable", params["variable"], by_label)
+        elif operator == "table.derive/1":
+            table = dict(source)
+        else:
+            raise ValueError(f"Unsupported audited operator: {operator}")
+
+        derived = []
+        if operator == "table.derive/1":
             original = inputs[0]
-            # Derive preserves row order and count; no identity guessing needed.
             if original.height != output.height:
                 raise ValueError("Derive changed row cardinality unexpectedly")
-            for target, expression in step["parameters"]["expressions"].items():
+            for target, expression in params["expressions"].items():
                 if target in original.columns:
                     baseline = target
                 else:
                     sources = _value_sources(expression)
                     baseline = next(iter(sources)) if len(sources) == 1 else None
+                table[target] = source.get(baseline) if baseline else None
                 if baseline is None:
-                    without_baseline.append(target)
+                    derived.append({"field": target, "baseline": None, "read": output.height})
                     continue
-                before = original.get_column(baseline)
-                after = output.get_column(target)
-                for index, (old, new) in enumerate(
-                    zip(before.to_list(), after.to_list(), strict=True)
-                ):
+                before = original.get_column(baseline).to_list()
+                after = output.get_column(target).to_list()
+                changed = 0
+                for index, (old, new) in enumerate(zip(before, after, strict=True)):
                     if _equal(old, new):
                         continue
-                    differences += 1
-                    self.changes.append(
-                        (
-                            step["id"],
-                            operation,
-                            step["inputs"][0],
-                            index,
-                            baseline,
-                            step["output"],
-                            index,
-                            target,
-                            _json_value(old, before.dtype),
-                            _json_value(new, after.dtype),
-                        )
+                    changed += 1
+                    obj, row, column = self._locate(source.get(baseline), original, index)
+                    self.entries.append(
+                        {
+                            "kind": "changed",
+                            "rule": f"step:{step['id']}",
+                            "rule_revision": self.rules_sha256,
+                            "source_object": obj,
+                            "source_row": row,
+                            "source_column": column,
+                            "before_json": json_value(old),
+                            "after_json": json_value(new),
+                            "message": None if baseline == target else f"from {baseline}",
+                        }
                     )
+                derived.append(
+                    {
+                        "field": target,
+                        "baseline": baseline,
+                        "read": output.height,
+                        "changed": changed,
+                        "unchanged": output.height - changed,
+                    }
+                )
+        self.provenance[step["output"]] = table
+        left_out = (
+            inputs[0].height - output.height
+            if operator in ("table.filter/1", "table.distinct/1")
+            else 0
+        )
         self.steps.append(
             {
                 "step_id": step["id"],
-                "operator": operation,
+                "operator": operator,
+                "purpose": step.get("purpose"),
+                "uses": step.get("uses", []),
                 "input_tables": step["inputs"],
                 "input_rows": [frame.height for frame in inputs],
                 "output_table": step["output"],
                 "output_rows": output.height,
-                "value_changes": differences,
-                "fields_without_direct_value_comparison": sorted(without_baseline),
+                "records_left_out": left_out,
+                "values_changed": sum(item.get("changed", 0) for item in derived),
+                "derived_fields": derived,
             }
         )
 
-    def changes_frame(self) -> pl.DataFrame:
-        return pl.DataFrame(self.changes, schema=CHANGE_SCHEMA, orient="row")
+
+def values_frame(entries: list[dict]) -> pl.DataFrame:
+    """Return audit entries in a stable order as one table."""
+    return pl.DataFrame(entries, schema=VALUE_SCHEMA)

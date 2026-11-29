@@ -17,7 +17,7 @@ These principles govern implementation expectations, **not an automated certific
 | Source import and project catalog | Local content-addressed source storage, resource identity, SQLite catalog and verified RUN/2 | Production backup, concurrent writers and power-loss durability |
 | Field semantics and entity projections | Versioned SourceFieldDefinitions, explicit review events, confirmed entity projections and current revision identity | Complete scientific validation and all Workbench interviews |
 | Entity materialization | Selected SamplingEvent, Occurrence and MeasurementOrFact pipelines under explicit approved bindings | Execution of all possible ecological Entity types |
-| Audit | Declarative DAG/row-count evidence; sparse directly comparable changed values | Universal stored row-by-row lineage for every DAG operation |
+| Audit | Every changed, rejected and out-of-limit value with source object, row and column; counts per field and step | Test reports for people; filtering and paging large audits |
 | Relations | Four scoped typed assertion predicates with append-only assert/replace/retract and historical RUN snapshots | Complete domain relation vocabulary and rich temporal/spatial review |
 | Schema profiles and metadata | Local schema registry, approved exact profile bindings, revisioned metadata evidence | Complete domain profiles, spatial specialist validation and comprehensive metadata UX |
 | Publication | Verified Data Package path and separate EML/DwC-A adapters with profile, projection and integrity preflight | Generalized one-command publication, publisher-certified products, native PANGAEA/GeoJSON exports |

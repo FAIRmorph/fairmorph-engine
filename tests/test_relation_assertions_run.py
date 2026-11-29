@@ -11,9 +11,8 @@ from fairmorph_engine.cli import app
 from fairmorph_engine.core.domain_profiles import install_builtin_profiles, profile_bindings_for
 from fairmorph_engine.core.entity_projection import confirm_projection
 from fairmorph_engine.core.export import verified_run, verify_project
-from fairmorph_engine.core.pipeline_run import register_pipeline
 from fairmorph_engine.core.project import import_resource, initialize_project
-from fairmorph_engine.core.project_execution import execute_project_run, select_project_pipeline
+from fairmorph_engine.core.project_execution import execute_project_run, select_project_rules
 from fairmorph_engine.core.registry import define_field, review_field
 from fairmorph_engine.core.relation_assertions import (
     assert_relation,
@@ -22,6 +21,7 @@ from fairmorph_engine.core.relation_assertions import (
     replace_relation,
     retract_relation,
 )
+from tests.rules_helper import register_confirmed
 
 
 def _project(tmp_path, *, include_foreign_key=False):
@@ -112,9 +112,9 @@ def _project(tmp_path, *, include_foreign_key=False):
             },
         },
     }
-    sha = register_pipeline(project, config)["pipeline_sha256"]
+    sha = register_confirmed(project, config)
     confirm_projection(project, sha, "same-user")
-    select_project_pipeline(project, sha)
+    select_project_rules(project, sha)
     return project, sha
 
 
@@ -236,7 +236,7 @@ def test_cli_assert_and_show_explicit_user_relation(tmp_path):
             "assert-relation",
             "--project",
             str(project),
-            "--pipeline-sha256",
+            "--rules-sha256",
             sha,
             "--predicate",
             "parent_event",
@@ -254,7 +254,7 @@ def test_cli_assert_and_show_explicit_user_relation(tmp_path):
     data = json.loads(result.output.strip().splitlines()[-1])["data"]
     assert data["review"]["confirmed_by"] == "same-user"
     response = CliRunner().invoke(
-        app, ["show-relations", "--project", str(project), "--pipeline-sha256", sha]
+        app, ["show-relations", "--project", str(project), "--rules-sha256", sha]
     )
     assert response.exit_code == 0, response.output
     assert (

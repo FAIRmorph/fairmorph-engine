@@ -8,12 +8,13 @@ from fairmorph_engine.cli import app
 def test_only_generic_run_entry_point_is_advertised():
     response = CliRunner().invoke(app, ["--help"])
     assert response.exit_code == 0
-    assert "run-pipeline" in response.stdout
+    for command in ("register-rules", "select-rules", "confirm-rules", "show-rules"):
+        assert command in response.stdout
     assert "csphoc" not in response.stdout.lower()
-    for removed in ("run-mapping", "stage-csv-mapping", "approve-mapping", "select-mapping"):
+    for removed in ("run-mapping", "stage-csv-mapping", "run-pipeline", "register-pipeline"):
         assert removed not in response.stdout
 
 
 def test_removed_commands_cannot_execute():
-    for command in ("csphoc", "run-mapping", "stage-csv-mapping"):
+    for command in ("csphoc", "run-mapping", "run-pipeline"):
         assert CliRunner().invoke(app, [command]).exit_code != 0

@@ -1,7 +1,8 @@
 """Dataset-independent, allowlisted Polars table operators.
 
 This module does not execute user Python, load plugins, or infer scientific semantics.
-It is a building block for the full immutable RUN/2 pipeline integration.
+Columns named ``__fm_row__<resource>`` carry the source row of each record through
+every operator, so that the RUN audit can locate values in the original files.
 """
 
 import json
@@ -10,7 +11,21 @@ from pathlib import Path
 import polars as pl
 from jsonschema import Draft202012Validator
 
-SCHEMA = Path(__file__).resolve().parents[1] / "contracts" / "pipeline.schema.json"
+SCHEMA = Path(__file__).resolve().parents[1] / "contracts" / "rules.schema.json"
+LINEAGE_PREFIX = "__fm_row__"
+
+
+def lineage_column(resource: str) -> str:
+    return f"{LINEAGE_PREFIX}{resource}"
+
+
+def _lineage(frame: pl.DataFrame) -> list[str]:
+    return [name for name in frame.columns if name.startswith(LINEAGE_PREFIX)]
+
+
+def _operation_validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    return Draft202012Validator({"$ref": "#/$defs/operation", "$defs": schema["$defs"]})
 
 
 def _expression(spec):
@@ -76,7 +91,9 @@ def _apply(operator, frames, params):
             or not all(isinstance(c, str) for c in columns)
         ):
             raise ValueError("select requires a nonempty list of columns")
-        return frames[0].select(columns)
+        if any(c.startswith(LINEAGE_PREFIX) for c in columns):
+            raise ValueError("select must not name internal lineage columns")
+        return frames[0].select(columns + [c for c in _lineage(frames[0]) if c not in columns])
     if operator == "table.filter/1":
         return frames[0].filter(_predicate(params["predicate"]))
     if operator == "table.derive/1":
@@ -91,7 +108,7 @@ def _apply(operator, frames, params):
     if operator == "table.unpivot/1":
         return frames[0].unpivot(
             on=params["columns"],
-            index=params["identifiers"],
+            index=params["identifiers"] + _lineage(frames[0]),
             variable_name=params["variable"],
             value_name=params["value"],
         )
@@ -102,6 +119,8 @@ def _apply(operator, frames, params):
         if not isinstance(keys, list) or not keys:
             raise ValueError("join requires keys")
         left, right = frames
+        if set(_lineage(left)) & set(_lineage(right)):
+            raise ValueError("join of a resource with itself is not supported")
         if (
             left.select(keys).null_count().sum_horizontal().item() > 0
             or right.select(keys).null_count().sum_horizontal().item() > 0
@@ -140,8 +159,9 @@ def execute_pipeline(
     Returns named intermediate and final tables; persistence and RUN manifests belong
     to the separate RUN publisher.
     """
-    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-    Draft202012Validator(schema).validate(config)
+    validator = _operation_validator()
+    for step in config["steps"]:
+        validator.validate(step)
     tables = dict(resources)
     if any(not isinstance(value, pl.DataFrame) for value in tables.values()):
         raise ValueError("All input resources must be Polars DataFrames")

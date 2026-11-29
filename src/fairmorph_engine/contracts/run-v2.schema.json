@@ -35,7 +35,7 @@
       "minLength": 1
     },
     "transformation_version": {
-      "const": "fairmorph.pipeline/1"
+      "const": "fairmorph.rules/1"
     },
     "configuration_sha256": {
       "type": "string",
