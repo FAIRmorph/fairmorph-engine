@@ -45,7 +45,6 @@ def _database(project: Path) -> sqlite3.Connection:
     if not path.is_file() or path.is_symlink():
         raise ValueError("Project catalog missing")
     connection = connect(path)
-    connection.execute("PRAGMA foreign_keys=ON")
     connection.executescript(
         """
         CREATE TABLE IF NOT EXISTS dataset_metadata_revisions (
