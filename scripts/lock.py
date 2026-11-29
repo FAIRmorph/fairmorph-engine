@@ -1,8 +1,8 @@
 """Write or check the hashed dependency locks in ``requirements/``.
 
 The locks pin every package the Engine installs, with the SHA-256 of every
-published file, for every Python version ``pyproject.toml`` allows (``requires-python``) on Linux,
-Windows and macOS:
+published file, for every Python version ``pyproject.toml`` allows (``requires-python``, from its
+lower bound upwards) on Linux, Windows and macOS:
 
 - ``requirements/runtime.txt``: the dependencies in ``pyproject.toml``; used by
   the Engine release, the Workbench and the Validations;
@@ -20,21 +20,36 @@ and then the Engine itself with ``pip install --no-deps .``.
 """
 
 import argparse
-import filecmp
+import difflib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCKS = {"runtime.txt": [], "dev.txt": ["--extra", "dev"]}
 
 
+def lowest_python() -> str:
+    """The lower bound of ``requires-python``; the locks hold from there upwards.
+
+    It is passed explicitly so that the output does not depend on the Python that
+    runs this script.
+    """
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    match = re.fullmatch(r">=\s*(\d+\.\d+)", project["requires-python"].strip())
+    if match is None:
+        raise SystemExit("requires-python must have the form '>=X.Y'")
+    return match.group(1)
+
+
 def compile_lock(target: Path, extra: list[str], upgrade: bool) -> None:
     command = [
         sys.executable, "-m", "uv", "pip", "compile", "pyproject.toml", *extra,
-        "--universal", "--generate-hashes", "--quiet",
+        "--universal", "--python-version", lowest_python(), "--generate-hashes", "--quiet",
         "--custom-compile-command", "python scripts/lock.py",
         "--output-file", str(target),
     ]  # fmt: skip
@@ -61,8 +76,11 @@ def main() -> int:
             copy = Path(temporary) / name
             shutil.copyfile(folder / name, copy)
             compile_lock(copy, extra, upgrade=False)
-            if not filecmp.cmp(folder / name, copy, shallow=False):
+            current = (folder / name).read_text(encoding="utf-8").splitlines(keepends=True)
+            expected = copy.read_text(encoding="utf-8").splitlines(keepends=True)
+            if current != expected:
                 stale.append(name)
+                sys.stderr.writelines(difflib.unified_diff(current, expected, name, "expected"))
     if stale:
         print(f"Out of date: {', '.join(stale)}. Run python scripts/lock.py", file=sys.stderr)
         return 1
