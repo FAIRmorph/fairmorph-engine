@@ -205,6 +205,7 @@ def approve_dataset_metadata(project: Path) -> dict:
         "status": "approved",
         "revision_sha256": sha,
         "title": doc["title"],
+        "metadata": {k: v for k, v in doc.items() if k in _DESCRIPTIVE},
         "confirmed_by": decision["confirmed_by"].strip(),
         "confirmed_at": now,
     }

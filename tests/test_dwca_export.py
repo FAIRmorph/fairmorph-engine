@@ -156,7 +156,8 @@ def _metadata(project, **document):
         ),
         encoding="utf-8",
     )
-    approve_dataset_metadata(project)
+    approved = approve_dataset_metadata(project)
+    assert approved["metadata"]["title"] == "Synthetic survey counts"
     return sha
 
 
