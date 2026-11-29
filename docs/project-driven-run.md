@@ -40,11 +40,21 @@ For each completed RUN/2 the Engine records:
 
 A new RUN never changes an earlier one: after a changed answer, the earlier RUN and its audit stay as they were.
 
-## 3. Dataset metadata
+## 3. Answer the questions about a field
+
+A prepared rule file can name a field whose definition is still open (`fairmorph.status = unresolved`). A step that uses it cannot run: the field cannot be confirmed in that state, so `run` stops with `approval_required`.
+
+1. `inspect-field --rules-sha256 RULES --field counts/pup_count` reports what the source column holds: number of cells, empty cells, cells holding zero and sample values. It offers no suggested answer.
+2. Write the answer as a field definition – type, limits, missing-value tokens and their meaning, what is counted and what zero means – to a JSON file and call `revise-field --rules-sha256 RULES --definition FILE`. The Engine writes a new rule file with `parent_sha256 = RULES` and returns its SHA-256. The earlier rule file is unchanged.
+3. Confirm the changed field with `confirm-rules --rules-sha256 NEW --confirmed-by NAME --field counts/pup_count`, select the new rule file with `select-rules` and run.
+
+Changing the answer again repeats steps 2 and 3. Each answer is a separate field revision; every RUN records the rule file and the confirmations it used.
+
+## 4. Dataset metadata
 
 The dataset title used for EML is revisioned separately with `stage-dataset-metadata`, `approve-dataset-metadata` and `show-dataset-metadata`. Staging and approval are intentionally separate; the Workbench cannot infer an approval from an edited field. A RUN pins the approved revision current at its start.
 
-## 4. Interpret and troubleshoot a RUN
+## 5. Interpret and troubleshoot a RUN
 
 A `verified` status establishes the configured integrity checks: source identity, expected artifact hashes, confirmations and recorded configuration. It does **not** establish that the scientific interpretation is correct or authorized for publication.
 

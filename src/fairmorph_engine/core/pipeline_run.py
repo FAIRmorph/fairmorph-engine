@@ -57,9 +57,8 @@ def _confirmed_fields(config, approval):
     return [f for f in config["fields"] if rule_files.field_key(f) in confirmed]
 
 
-def load_sources(project, config, fields):
-    """Read every bound source object with lineage, the given typed fields and field audit."""
-    frames, pins, entries, summaries = {}, [], [], []
+def bound_objects(project, config):
+    """Return (name, binding, sha256, relative path) of every bound, unchanged source object."""
     catalog = project / "catalog" / "catalog.sqlite"
     if not catalog.is_file() or catalog.is_symlink():
         raise ValueError("Catalog missing")
@@ -73,6 +72,7 @@ def load_sources(project, config, fields):
             if row is None:
                 raise ValueError("Resource not imported")
             bound.append((name, binding, row[0]))
+    result = []
     for name, binding, sha in bound:
         if len(sha) != 64 or set(sha) - set("0123456789abcdef"):
             raise ValueError("Invalid resource hash")
@@ -80,6 +80,15 @@ def load_sources(project, config, fields):
         path = project / relative
         if not path.is_file() or path.is_symlink() or digest(path) != sha:
             raise ValueError("Immutable source missing or modified")
+        result.append((name, binding, sha, relative))
+    return result
+
+
+def load_sources(project, config, fields):
+    """Read every bound source object with lineage, the given typed fields and field audit."""
+    frames, pins, entries, summaries = {}, [], [], []
+    for name, binding, sha, relative in bound_objects(project, config):
+        path = project / relative
         frame, field_entries, field_summaries = read_source(
             name, path, binding["format"], fields, sha
         )

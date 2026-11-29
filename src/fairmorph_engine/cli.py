@@ -219,6 +219,45 @@ def confirm_rules_command(
         _fail(error)
 
 
+@app.command(name="inspect-field")
+def inspect_field_command(
+    project: Annotated[Path, typer.Option("--project")],
+    rules_sha256: Annotated[str, typer.Option("--rules-sha256")],
+    field: Annotated[str, typer.Option("--field", help="Field as resource/column")],
+) -> None:
+    """Report cells, empty cells, zeros and sample values of a source column; no suggestion."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.field_commands import inspect_field
+
+    try:
+        emit_event("result", status="success", data=inspect_field(project, rules_sha256, field))
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
+@app.command(name="revise-field")
+def revise_field_command(
+    project: Annotated[Path, typer.Option("--project")],
+    rules_sha256: Annotated[str, typer.Option("--rules-sha256", help="Rule file to revise")],
+    definition: Annotated[
+        Path, typer.Option("--definition", help="Field definition (JSON) to add or replace")
+    ],
+) -> None:
+    """Write a new rule file revision with one changed field; nothing is confirmed."""
+    from jsonschema.exceptions import ValidationError
+
+    from fairmorph_engine.core.field_commands import revise_field
+
+    try:
+        if not definition.is_file() or definition.is_symlink():
+            raise ValueError("Field definition must be a regular file")
+        document = json.loads(definition.read_text(encoding="utf-8"))
+        emit_event("result", status="success", data=revise_field(project, rules_sha256, document))
+    except (ValueError, RuntimeError, OSError, KeyError, ValidationError) as error:
+        _fail(error)
+
+
 @app.command(name="run")
 def run_command(
     project: Annotated[
@@ -301,6 +340,8 @@ def handshake() -> None:
                 "select-rules",
                 "show-rules",
                 "confirm-rules",
+                "inspect-field",
+                "revise-field",
                 "run",
                 "export-package",
                 "verify-project",

@@ -13,6 +13,8 @@ Installed executable: `fairmorph-engine` (Typer). Success and error events are w
 | `register-rules` | `--project PATH --definition FILE` | Register a rule file (field definitions and steps); nothing is confirmed |
 | `show-rules` | `--project PATH --rules-sha256 HASH` | Show a rule file with the revision and confirmation of the rule set and every field |
 | `confirm-rules` | `--project PATH --rules-sha256 HASH --confirmed-by USER [--field RESOURCE/NAME ...]` | Confirm the rule set and all defined fields, or only the named fields |
+| `inspect-field` | `--project PATH --rules-sha256 HASH --field RESOURCE/NAME` | Report a source column's cells, empty cells, cells holding zero and sample values; no suggested answer, nothing changes |
+| `revise-field` | `--project PATH --rules-sha256 HASH --definition FILE` | Add or replace one field definition (JSON file) in a new rule file revision with `parent_sha256`; nothing is confirmed |
 | `select-rules` | `--project PATH --rules-sha256 HASH` | Select a registered rule file revision |
 | `run` | `--project PATH` | Run the selected rule file and publish RUN/2; stops with `code: approval_required` while a needed decision is unconfirmed |
 | `export-package` | `--project PATH --run-id ID` | Export the output tables of a verified RUN as a Data Package |
@@ -54,6 +56,8 @@ The publication adapters are Python APIs; `cli.py` does not expose a complete pu
 - `core.rules.load_rules(project, sha) -> dict`: load a stored rule file and verify its checksum.
 - `core.rules.confirm(project, sha, confirmed_by, field_keys=None) -> dict`: confirm the rule set and all defined fields, or only the given fields.
 - `core.rules.approval_status(project, sha) -> dict`: revisions and confirmations of the rule set and every field.
+- `core.field_commands.inspect_field(project, sha, key) -> dict`: facts about the source column of field `key` (`<resource>/<column>`): `cells`, `empty`, `zero`, `distinct_values`, the ten most frequent `samples`, and the field's current definition, revision and confirmation if it has one. No suggested answer.
+- `core.field_commands.revise_field(project, parent_sha, definition) -> dict`: write a new rule file with one added or replaced field definition and `parent_sha256 = parent_sha`; returns `rules_sha256`, `parent_sha256`, the field's new revision and the rule set status. An unchanged definition is refused. The rule set revision and the other field revisions stay the same, so their confirmations carry over.
 - `core.project_execution.select_project_rules(project, rules_sha256)`: pin one registered rule file in `project.json`.
 - `core.pipeline_run.execute_pipeline_run(project, sha, emit=...)`: produce a RUN/2 with outputs, value audit, snapshots and checksums.
 

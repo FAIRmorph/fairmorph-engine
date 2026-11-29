@@ -93,7 +93,7 @@ def json_value(value) -> str:
     return json.dumps(encoded, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def _read_csv(path: Path, wanted: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+def read_csv_columns(path: Path, wanted: list[str]) -> tuple[list[str], dict[str, list[str]]]:
     """Check the CSV structure and return the header and the raw text of wanted columns."""
     raw = {name: [] for name in wanted}
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
@@ -132,7 +132,7 @@ def read_source(name: str, path: Path, fmt: str, fields: list[dict], object_sha:
             [],
         )
     defined = [field for field in fields if field["resource"] == name]
-    _, raw = _read_csv(path, [field["name"] for field in defined])
+    _, raw = read_csv_columns(path, [field["name"] for field in defined])
     # Defined columns are read as text; their values come from the original cells.
     frame = pl.read_csv(path, schema_overrides={field["name"]: pl.String for field in defined})
     entries, summaries = [], []
