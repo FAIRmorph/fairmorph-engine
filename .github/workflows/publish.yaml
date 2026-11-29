@@ -1,0 +1,192 @@
+name: Publish test build to TestPyPI
+
+# Started by hand. Builds wheel and sdist from the selected commit as a
+# test build (version <pyproject version>.dev<run number>, without the
+# "Private :: Do Not Upload" guard), checks the wheel on Linux, Windows
+# and macOS, uploads to TestPyPI after approval in the environment
+# "pypi-test" (Trusted Publishing, no token), and installs it back from
+# TestPyPI. Publishing to PyPI is not part of this workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-testpypi
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build test distributions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.mark.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install locked build tools
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/dev.txt
+
+      - name: Mark as test build
+        id: mark
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          path = pathlib.Path("pyproject.toml")
+          text = path.read_text(encoding="utf-8")
+          base = re.search(r'^version = "([^"]+)"$', text, re.MULTILINE).group(1)
+          version = f"{base}.dev{os.environ['RUN_NUMBER']}"
+          text = text.replace(f'version = "{base}"', f'version = "{version}"', 1)
+          text = text.replace('    "Private :: Do Not Upload",\n', "", 1)
+          if "Private ::" in text:
+              raise SystemExit("pyproject.toml still carries a Private classifier")
+          path.write_text(text, encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+          print(f"Test build version: {version}")
+          PY
+
+      - name: Build wheel and sdist
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          python -m build
+          ls -l dist
+          (cd dist && sha256sum *)
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  smoke:
+    name: Install wheel (${{ matrix.os }})
+    needs: [build]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: requirements
+          sparse-checkout-cone-mode: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Install locked dependencies, then the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          if [ -x "$RUNNER_TEMP/venv/Scripts/python.exe" ]; then
+            venv_bin="$RUNNER_TEMP/venv/Scripts"
+          else
+            venv_bin="$RUNNER_TEMP/venv/bin"
+          fi
+          echo "$venv_bin" >> "$GITHUB_PATH"
+          "$venv_bin/python" -m pip install --require-hashes --only-binary=:all: -r requirements/runtime.txt
+          "$venv_bin/python" -m pip install --no-deps dist/*.whl
+
+      - name: Run the handshake
+        env:
+          EXPECTED_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd "$RUNNER_TEMP"
+          fairmorph-engine handshake | tee handshake.json
+          python -c "import json, os; data = json.loads(open('handshake.json').readlines()[-1])['data']; assert data['engine_version'] == os.environ['EXPECTED_VERSION'], data['engine_version']"
+
+  publish:
+    name: Upload to TestPyPI
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-test
+      url: https://test.pypi.org/project/fairmorph-engine/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish with Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  verify:
+    name: Install back from TestPyPI
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: requirements
+          sparse-checkout-cone-mode: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Fetch the uploaded wheel and compare it with the build
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if python -m pip download --no-deps --only-binary=:all: \
+                --index-url https://test.pypi.org/simple/ \
+                --dest fetched "fairmorph-engine==${VERSION}"; then
+              break
+            fi
+            echo "Not yet on the index (attempt ${attempt}); waiting 30 s"
+            sleep 30
+          done
+          (cd dist && sha256sum *.whl) > built.sha256
+          (cd fetched && sha256sum *.whl) > fetched.sha256
+          cat built.sha256 fetched.sha256
+          diff built.sha256 fetched.sha256
+
+      - name: Install from TestPyPI and run the handshake
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/runtime.txt
+          python -m pip install --no-deps --index-url https://test.pypi.org/simple/ "fairmorph-engine==${VERSION}"
+          cd "$RUNNER_TEMP"
+          fairmorph-engine handshake
