@@ -27,9 +27,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def connection(project: Path):
-    db = connect(project / "catalog" / "catalog.sqlite")
-    db.execute("PRAGMA foreign_keys=ON")
-    return db
+    return connect(project / "catalog" / "catalog.sqlite")
 
 
 def update_index(project: Path, object_entry=None, package_id=None) -> None:
@@ -60,7 +58,6 @@ def initialize_project(project: Path, name: str = "FAIRmorph project") -> dict:
     ):
         (project / subdir).mkdir(parents=True, exist_ok=True)
     with connection(project) as db:
-        db.execute("PRAGMA synchronous=FULL")
         db.executescript("""
           CREATE TABLE IF NOT EXISTS project_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS source_objects (sha256 TEXT PRIMARY KEY, bytes INTEGER NOT NULL CHECK(bytes >= 0), original_name TEXT NOT NULL);

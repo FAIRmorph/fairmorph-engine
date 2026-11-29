@@ -35,7 +35,6 @@ def _catalog(project: Path) -> sqlite3.Connection:
     if not db.is_file():
         raise ValueError("Project SQLite catalog missing")
     connection = connect(db)
-    connection.execute("PRAGMA foreign_keys=ON")
     connection.executescript(
         """
         CREATE TABLE IF NOT EXISTS source_fields (

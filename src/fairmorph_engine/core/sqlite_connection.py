@@ -23,6 +23,17 @@ class ClosingConnection(sqlite3.Connection):
 
 
 def connect(database: Any, **kwargs: Any) -> sqlite3.Connection:
-    """Open a SQLite connection that is closed on leaving its ``with`` block."""
+    """Open a catalogue connection that is closed on leaving its ``with`` block.
+
+    SQLite pragmas apply per connection, so every connection enforces foreign
+    keys and waits for durable writes (``synchronous=FULL``).
+    """
     kwargs.setdefault("factory", ClosingConnection)
-    return sqlite3.connect(database, **kwargs)
+    connection = sqlite3.connect(database, **kwargs)
+    try:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
+    except BaseException:
+        connection.close()
+        raise
+    return connection

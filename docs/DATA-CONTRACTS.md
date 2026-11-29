@@ -6,7 +6,7 @@ FAIRmorph separates **physical input representation** (CSV/JSON/Parquet), **scie
 
 ## 2. Versioned JSON Schemas
 
-Executable contracts are located in `src/fairmorph_engine/contracts/`; additional PoC/project contracts live in `contracts/`.
+All contracts are located in `src/fairmorph_engine/contracts/` and are packaged with the Engine.
 
 | Contract | Purpose |
 | --- | --- |
@@ -20,7 +20,7 @@ Executable contracts are located in `src/fairmorph_engine/contracts/`; additiona
 | `publication-projection.schema.json` | Publication table and column projection |
 | `publication-integrity.schema.json` | Publication identifiers and integrity rules |
 
-Some experimental legacy contracts remain in the codebase, but **backward compatibility is not required before a stable public release**. An obsolete reader is not a forward development constraint. **The current executable schema** is authoritative for required fields, enumerations and additional-properties rules.
+**Backward compatibility is not required before a stable public release.** **The current executable schema** is authoritative for required fields, enumerations and additional-properties rules.
 
 ## 3. External CSV mapping profiles
 

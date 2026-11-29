@@ -57,7 +57,6 @@ def reconcile_runs(project: Path) -> dict:
     if set(existing) - completed:
         raise ValueError("Indexed RUN missing from completed RUN directories")
     with connect(catalog) as db:
-        db.execute("PRAGMA foreign_keys=ON")
         catalog_ids = {row[0] for row in db.execute("SELECT run_id FROM runs")}
         if catalog_ids - completed:
             raise ValueError("Catalog RUN missing from completed RUN directories")
