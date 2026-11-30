@@ -9,6 +9,7 @@
   "author": [
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0009-0002-1513-3423",
       "givenName": "Titus",
       "familyName": "Keuler"
     }
@@ -16,6 +17,7 @@
   "copyrightHolder": [
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0009-0002-1513-3423",
       "givenName": "Titus",
       "familyName": "Keuler"
     }
