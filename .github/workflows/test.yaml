@@ -53,5 +53,16 @@ jobs:
           ruff format --check src tests scripts
 
       - name: Run Test Suite
+        run: pytest --cov --cov-report=term
+
+      - name: Coverage in the job summary
+        if: always() && matrix.os == 'ubuntu-latest'
+        shell: bash
         run: |
-          pytest --cov=fairmorph_engine --cov-report=xml
+          {
+            echo "## Engine test coverage (lines and branches)"
+            echo
+            echo "Commit \`${{ github.event.pull_request.head.sha || github.sha }}\`, Python ${{ matrix.python-version }}, Linux. CI fails below the \`fail_under\` bound in \`pyproject.toml\`."
+            echo
+            coverage report --format=markdown || true
+          } >> "$GITHUB_STEP_SUMMARY"

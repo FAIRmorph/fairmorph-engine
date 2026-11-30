@@ -33,12 +33,14 @@ This chapter states how FAIRmorph shows that it does what the specification says
 
 | Repository | Runs on | Platforms | Checks |
 |---|---|---|---|
-| Engine | every pull request; on demand | Linux, Windows, macOS (Apple Silicon); Python 3.11, the lowest supported version | Tests; lint and format; dependency locks |
+| Engine | every pull request; on demand | Linux, Windows, macOS (Apple Silicon); Python 3.11, the lowest supported version | Tests with line and branch coverage and a lower bound; lint and format; dependency locks |
 | Engine publishing | on demand, started by the maintainer; today only to TestPyPI ([4.9](04-architecture.md#49-distribution) (4)) | Linux, Windows, macOS | Wheel and sdist built once; the wheel installed from the hashed locks and started (`handshake`) on every platform; upload after the maintainer's approval through Trusted Publishing; the uploaded wheel compared with the build and installed from the index |
-| Workbench | every pull request | Linux, Windows | Front-end checks and tests; Rust tests with the Engine subprocess; tools lock; integration scripts against the pinned Engine and the check of the bundled example against its source in Validations (when Engine pin, example or Engine boundary change); the bundled Engine built and run through the example with both answers (when Engine pin, packaging or example change) |
+| Workbench | every pull request | Linux, Windows | Front-end checks and tests with coverage and lower bounds; Rust tests with the Engine subprocess; tools lock; integration scripts against the pinned Engine and the check of the bundled example against its source in Validations (when Engine pin, example or Engine boundary change); the bundled Engine built and run through the example with both answers (when Engine pin, packaging or example change) |
 | Workbench release | every published release; on demand without publishing | Linux, Windows | Tag equals the package version; Engine tests (Linux); example checksums; Engine bundle, a start of the bundled Engine (`handshake`) and a run of it through the example with both answers, on Windows also from the portable ZIP; the recorded Engine commit inside the package |
 | Validations | every push and pull request | Linux | Real-data validation; documentation links, result figures and the Engine pin named in the documentation |
 | Website | every pull request | Linux | Build and the checks of [9.2](#92-tests) |
+
+Each run shows its result in its job summary on GitHub: the Engine's line and branch coverage, the Workbench's front-end coverage and the checks of a real-data validation, each with the commit it belongs to ([9.1](#91-what-counts-as-evidence) (2)). Coverage counts every module, also those without tests, so the figure shows what is not covered. A lower bound in the repository – `fail_under` in the Engine's `pyproject.toml`, `thresholds` in the Workbench's `vitest.config.ts` – fails CI when coverage falls below it; the bound is raised as tests are added and is not lowered to let a change pass. Coverage shows which code a test ran, not that the test checks the right thing; it does not replace the evidence of [9.1](#91-what-counts-as-evidence) (1).
 
 The maintainer merges pull requests when their checks pass and publishes releases.
 
@@ -83,7 +85,7 @@ The maintainer merges pull requests when their checks pass and publishes release
 Stated as open, as required by [3.1](03-development-policy.md#31-vertical-slices-not-a-finished-product) (3):
 
 - Frictionless validation of imports and exports; checks of Darwin Core term names against the term list; the GBIF data validator and acceptance by an IPT ([8.5](08-exports.md#85-darwin-core-archive-with-eml)).
-- Graphical end-to-end tests of the Workbench; the maintainer tests the demonstrator path in the running app of a release.
+- Graphical end-to-end tests of the Workbench; the maintainer tests the demonstrator path in the running app of a release. The Workbench's state and its Svelte components are not reached by the front-end tests, and coverage of its Rust code is not measured; what they do towards the Engine is covered by the integration scripts of [9.2](#92-tests).
 - Tests with researchers (usability) – part of the funded development ([9.7](#97-tests-with-researchers-and-case-study)).
 - Measured limits and performance ([9.6](#96-limits-and-performance)).
 - macOS packages of the Workbench ([4.9](04-architecture.md#49-distribution) (5)).
