@@ -2,7 +2,7 @@
 
 This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a rule file. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
 
-**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. What the commands guarantee is defined in the [FAIRmorph Specification v0.2](spec/README.md), in particular [rule file, confirmation and RUN](spec/05-lifecycles.md).
+**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. What the commands guarantee is defined in the [FAIRmorph Specification v0.2](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/README.md), in particular [rule file, confirmation and RUN](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/05-lifecycles.md).
 
 ## 1. Prepare and import a small CSV
 
@@ -295,7 +295,7 @@ The earlier RUNs stay as they were. `list-runs` lists every RUN with its rule fi
 | Darwin Core Archive with EML | `mappings.dwca` in the rule file, approved dataset metadata, `export-dwca` | Archive and EML derived from one verified RUN; EML `methods` names the RUN and the answer revisions |
 | Change an answer | `inspect-field`, `revise-field`, `confirm-rules --field` | A new field revision; only that field is confirmed again; each converted cell is in the audit |
 
-Commands and options: [API reference](API-REFERENCE.md). Rules for revisions, confirmations and RUNs: [specification chapter 5](spec/05-lifecycles.md); contracts: [chapter 7](spec/07-contracts.md); exports: [chapter 8](spec/08-exports.md).
+Commands and options: [API reference](API-REFERENCE.md). Rules for revisions, confirmations and RUNs: [specification chapter 5](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/05-lifecycles.md); contracts: [chapter 7](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/07-contracts.md); exports: [chapter 8](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/08-exports.md).
 
 ## 7. Common failures and operational limits
 

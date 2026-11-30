@@ -68,4 +68,4 @@ For the original public CS-PHOC research dataset, use the separate [fairmorph-va
 
 That external test pins the Engine revision and imports the original source bytes; the Engine's own commands produce the RUN and the Darwin Core Archive; the validation code only drives the CLI, recounts the original files and compares the archive with the one the authors published. Its decisions are confirmed under an automated test identity. The Workbench is not exercised. This is evidence of a bounded real-data technical test, not generic publication or biological approval.
 
-For contracts and exports see [specification chapters 7 and 8](spec/07-contracts.md), and for what this prototype implements see [spec 1.4](spec/01-overview.md#14-scope).
+For contracts and exports see [specification chapters 7 and 8](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/07-contracts.md), and for what this prototype implements see [spec 1.4](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/01-overview.md#14-scope).
