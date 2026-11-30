@@ -29,8 +29,13 @@ Rules for this chapter:
 | [17](#adr-17--backup-outside-fairmorph) | Backup outside FAIRmorph | [4.6](04-architecture.md#46-integrity-recovery-and-backup) (4) |
 | [18](#adr-18--bundled-engine-one-pinned-commit-hashed-locks) | Bundled Engine, one pinned commit, hashed locks | [4.9](04-architecture.md#49-distribution), [9.4](09-quality-and-evidence.md#94-pins-and-reproducible-builds) |
 | [19](#adr-19--vertical-slices-no-backward-compatibility-before-spec-10) | Vertical slices, no backward compatibility before Spec 1.0 | [3](03-development-policy.md) |
+| [20](#adr-20--tables-from-workbooks-and-images-are-read-not-stored) | Tables from workbooks and images are read, not stored | [5.5](05-lifecycles.md#55-import) (8), (9) |
+| [21](#adr-21--frictionless-checks-structure-typed-reading-checks-field-definitions) | Frictionless checks structure; typed reading checks field definitions | [5.5](05-lifecycles.md#55-import) (10) |
+| [22](#adr-22--manual-corrections-are-located-project-records) | Manual corrections are located project records | [5.11](05-lifecycles.md#511-manual-corrections) |
+| [23](#adr-23--the-engine-derives-steps-and-mappings-from-answers) | The Engine derives steps and mappings from answers | [5.9](05-lifecycles.md#59-guided-dialog) (5) |
+| [24](#adr-24--the-python-interface-is-the-protocol) | The Python interface is the protocol | [4.10](04-architecture.md#410-python-interface) |
 
-All records are accepted with Specification v0.1.
+Records 1–19 are accepted with Specification v0.1. Records 20–24 are accepted with Specification v0.2.
 
 ## ADR 1 – Headless Engine, thin Workbench
 
@@ -280,3 +285,70 @@ All records are accepted with Specification v0.1.
 - *Building features in breadth* before the path through them works.
 
 **Consequences.** Projects made with an earlier release may no longer verify and are created again; release notes say so. What is open is stated as *Partial* or *Planned*. A compatibility and migration policy is defined with Spec 1.0 ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency) (4)).
+
+## ADR 20 – Tables from workbooks and images are read, not stored
+
+**Context.** The MVP imports Excel workbooks and image metadata. FAIRmorph reads a table from them, while the original must stay as imported ([2.2](02-principles.md#22-original-data-are-immutable)).
+
+**Decision.** The table is derived from the stored original each time it is read, by the reader of the Engine version that the RUN records. It is not stored as a project record. Its values are located in the original – sheet, row and column, or image and tag ([5.5](05-lifecycles.md#55-import) (8), (9)).
+
+**Rejected alternatives.**
+
+- *Converting at import and storing a CSV copy.* An import would then interpret the file ([2.7](02-principles.md#27-separate-lifecycles)), the copy would be a second state to verify, and source locations would point into the copy instead of the original.
+- *Asking people to export their workbooks to CSV first.* It loses the stored values behind the displayed ones and moves a step outside the audit.
+
+**Consequences.** CSV, Excel and images follow one path: object, reader, typed reading. The reader is part of the Engine and changes with it ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency)). Reading many images is repeated in every RUN; its cost is measured ([9.6](09-quality-and-evidence.md#96-limits-and-performance)).
+
+## ADR 21 – Frictionless checks structure; typed reading checks field definitions
+
+**Context.** The funded plan imports files with Frictionless checks. Frictionless can also check types and constraints against a Table Schema, which the typed reading of a RUN already does with the confirmed field definitions ([5.4](05-lifecycles.md#54-run-and-audit) (1)).
+
+**Decision.** Frictionless checks the structure of a bound file against its declared format, without field definitions, and validates exported Data Packages. Types, limits, missing values and conversions are checked only by typed reading, which records every result with its source location in the audit ([5.5](05-lifecycles.md#55-import) (10)).
+
+**Rejected alternatives.**
+
+- *Frictionless for types and limits as well.* Two implementations of the same field definitions could disagree, and Frictionless reports carry no audit kinds and no locations in Excel sheets or images.
+- *No Frictionless at import.* Its structural checks are an established standard implementation that FAIRmorph would otherwise write again.
+
+**Consequences.** A structural error and a value error are reported differently: the first makes a file unreadable for a resource, the second is a rejected value or a finding. Inferences of Frictionless are suggestions only ([ADR 9](#adr-9--people-decide-meaning-suggestions-never-confirm)).
+
+## ADR 22 – Manual corrections are located project records
+
+**Context.** The funded plan records manual corrections. A correction concerns one value of one file, while the rule file holds decisions that apply to every file of its kind ([ADR 7](#adr-7--one-rule-file-confirmation-per-revision-bindings-outside)).
+
+**Decision.** A correction is a confirmed, append-only project record that names its source object, location, value before and after, reason and person. A RUN applies it before typed reading, records each corrected value in the audit and pins it in its input snapshot ([5.11](05-lifecycles.md#511-manual-corrections)).
+
+**Rejected alternatives.**
+
+- *Corrections in the rule file.* Every correction would change the rule set revision and require confirming it again, and re-application would carry corrections of other files.
+- *Editing a copy of the original.* The change would leave the audit, and the source location would no longer point to the original.
+- *Corrections as steps.* A step applies to all rows; a correction applies to one cell, and its reason belongs to that cell.
+
+**Consequences.** Corrections are not carried over to new files. They are counted in exports and listed with their person only in the project ([ADR 14](#adr-14--no-audit-and-no-person-in-exports)). The before value protects against applying a correction to the wrong cell.
+
+## ADR 23 – The Engine derives steps and mappings from answers
+
+**Context.** In the guided dialog, answers about what a row is and how tables relate determine the reshaping, joins, identifiers and export mappings ([6.4](06-domain-model.md#64-answers-record-types-and-standards) (1)). These rules could live in the Workbench or in the Engine.
+
+**Decision.** The Engine derives steps and mappings from confirmed answers with documented rules per survey type and writes them as a new rule file revision; every derived step names the answer it comes from. The person confirms them with the rule set revision ([5.9](05-lifecycles.md#59-guided-dialog) (5)).
+
+**Rejected alternatives.**
+
+- *Templates in the Workbench.* Scripts and other clients could not repeat the derivation, and the rules would exist outside the Engine ([ADR 1](#adr-1--headless-engine-thin-workbench)).
+- *Writing steps by hand only.* People who do not program could not prepare their data, which is the purpose of FAIRmorph ([1.1](01-overview.md#11-purpose)).
+
+**Consequences.** Survey types and their derivation rules are product content of the Engine ([2.12](02-principles.md#212-dataset-knowledge-is-input-not-product) (1)) and are tested on at least two datasets ([6.6](06-domain-model.md#66-open-questions)). A derived step that a person changes is a step like any other.
+
+## ADR 24 – The Python interface is the protocol
+
+**Context.** The Engine is to be usable through a Python interface. Its Python modules have changed with almost every consolidation step, and a second interface with its own semantics would need its own tests and documentation.
+
+**Decision.** The supported Python interface is one module with one function per protocol method, with the same parameters, results and error classes as the protocol ([4.10](04-architecture.md#410-python-interface)). All other modules are internal.
+
+**Rejected alternatives.**
+
+- *A Python library of its own,* with objects for projects, rule files and RUNs. It would be a second interface to keep consistent with the protocol.
+- *Only the command line,* called from Python as a subprocess. It works today, but every call starts a process and results cannot be returned as data frames.
+- *Declaring the internal modules public.* They would freeze the Engine's structure before Spec 1.0.
+
+**Consequences.** One set of tests covers every client. The interface changes exactly when the protocol changes ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency)).

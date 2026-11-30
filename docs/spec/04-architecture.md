@@ -4,7 +4,7 @@
 
 | Component | Owns | Does not |
 |---|---|---|
-| **Engine** (Python) | Import, profiling, field definitions, mappings, approvals, processing, RUNs, verification, exports, project catalogue, machine-readable contracts | Show a user interface; interpret data on its own |
+| **Engine** (Python) | Import, profiling, structural and geographic checks, field definitions, mappings, approvals, manual corrections, previews, processing, RUNs, verification, exports, project catalogue, machine-readable contracts | Show a user interface; interpret data on its own |
 | **Workbench** (Tauri, Rust, Svelte) | Guidance through questions, display of sources, decisions, previews, findings and results; collecting explicit approvals | Process data; write the project catalogue or project files directly |
 | **Website** (Astro) | Publishing this specification, the Engine reference and user documentation | Define contracts or behaviour |
 | **Validations** | Real datasets, their documentation, expectations derived from it, and reproducible checks of FAIRmorph's results | Supply rules, defaults or contracts to the product ([2.12](02-principles.md#212-dataset-knowledge-is-input-not-product)) |
@@ -63,6 +63,7 @@ A project is one folder. The Engine creates and manages this layout:
 ├── configurations/
 │   ├── rules/<sha256>.json           rule files, content-addressed and immutable
 │   ├── dataset-metadata/<sha256>.json  revisions of the dataset description
+│   ├── corrections/<sha256>.json     manual corrections (Planned, 5.11)
 │   └── drafts/                       requests from a client (4.1 (1)); not records
 ├── runs/<run-id>/                    completed, immutable RUNs
 │   ├── manifest.json                 status, Engine version, hashes and sizes of all artefacts
@@ -90,7 +91,7 @@ Rules:
 | **SQLite catalogue** | Source objects, imports, bindings (*Planned*, [5.5](05-lifecycles.md#55-import) (4)), the index of rule files, confirmations, dataset description revisions and their approvals, the index of RUNs | Research data row by row; field definitions, rules and mappings (they are in the rule files); exports (each is described by its export manifest) |
 | **Polars** | Reading, profiling, joining and transforming tables during processing | Persistent state |
 | **Parquet** | Result tables and audit data of a RUN, each with a recorded hash | Originals |
-| **Frictionless** | Describing and validating tables and exported Data Packages, including Darwin Core Data Packages. *Planned*: today the Engine writes Data Package descriptors without the Frictionless library and validates nothing with it ([8.4](08-exports.md#84-frictionless-data-package)) | Scientific meaning |
+| **Frictionless** | Checking the structure of bound files ([5.5](05-lifecycles.md#55-import) (10)) and validating exported Data Packages, including Darwin Core Data Packages. *Planned*: today the Engine writes Data Package descriptors without the Frictionless library and validates nothing with it ([8.4](08-exports.md#84-frictionless-data-package)) | Scientific meaning; types and limits of confirmed field definitions, which typed reading checks ([5.4](05-lifecycles.md#54-run-and-audit) (1)) |
 
 A table with ten million measurements produces ten million Parquet rows, not ten million catalogue entries. Relations between large tables are checked during processing as key contracts, not as SQLite foreign keys.
 
@@ -128,3 +129,21 @@ A table with ten million measurements produces ten million Parquet rows, not ten
 4. The Engine is also installable as a Python package for command-line and Python use. Until the funded development it is installed from its Git repository; from then on it is published on PyPI, built and uploaded only by its release workflow after the maintainer's approval.
 5. Platforms are Windows and Linux. Windows builds SHOULD be code-signed; free signing for open-source projects (SignPath Foundation) is being evaluated. Until then builds are unsigned, and the operating-system warnings on first start are documented.
 6. The Engine's dependencies are installed from hashed locks in the Engine repository, valid for every supported Python version and platform, and only as published binary packages. CI, releases and validations install from these locks, never by resolving version ranges anew. A dependency changes only through a reviewed change of the lock.
+7. **Beta.** *Planned* for the November milestone: Workbench and Engine are published together as a documented open-source beta for Windows and Linux.
+   - The Engine is published on PyPI (4); the Workbench bundles exactly that release, and its `ENGINE_REVISION` names the commit of the release tag.
+   - The name and the release notes of the beta say *beta*. It keeps the development policy until Spec 1.0 ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency)): projects of the beta may not verify with a later release, and the release notes say so.
+   - Every package is published with its SHA-256 and a build attestation from the release workflow, as the Engine's PyPI files already are. Windows packages are code-signed if signing (5) is in place; otherwise the warnings on first start stay documented.
+   - Every MVP capability of [1.4](01-overview.md#14-scope) is *Demonstrated*, or *Partial* with its gap stated. The beta ships with a user guide for the whole path, the integration guide of the Python interface ([4.10](#410-python-interface)) and the measured limits ([9.6](09-quality-and-evidence.md#96-limits-and-performance)).
+   - FAIRmorph still checks for no updates ([2.1](02-principles.md#21-local-and-offline) (2)); new releases are announced on the website.
+
+## 4.10 Python interface
+
+*Planned.* Today the command line is the only supported interface of the Engine; its Python modules may change with any commit ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency) (1)).
+
+1. The supported Python interface is one module, `fairmorph_engine.api`. It has one function per protocol method ([4.2](#42-process-model-and-protocol)), with the method name in Python form (`inspect_field` for `inspect-field`), the method's parameters as keyword arguments and the method's result as its return value – the same object, checked against the same contract. No other module is part of the interface.
+2. A failure raises `fairmorph_engine.api.EngineError`, which carries the error class, the code and the data of the JSON-RPC error object ([4.2](#42-process-model-and-protocol)); *approval required* is an error of its class, not an exception of its own. Progress is passed to an optional callback with the content of a `progress` notification; cancelling is a cancellation token that stops the operation at the next safe point.
+3. The interface, the command line and the session transport call the same command functions. They MUST accept the same parameters and give the same results ([4.2](#42-process-model-and-protocol), rule 2); the tests of every method run through both the protocol and the Python interface ([9.2](09-quality-and-evidence.md#92-tests)).
+4. The interface has the version of the protocol, and `api.handshake()` reports it. A change of a function's parameters or result is a change of the protocol.
+5. Besides the methods, the interface reads the published tables of a RUN: `api.read_table(project, run_id, table)` verifies the RUN ([5.7](05-lifecycles.md#57-export) (2)) and returns the table as a Polars data frame. It writes nothing.
+6. The rules for every client apply: the Python interface writes the project only through these functions ([4.1](#41-components-and-responsibilities) (1)), and a project is written by one process at a time: a script and the Workbench MUST NOT write the same project at once.
+7. It is documented in an integration guide with examples for pipelines – import, bind, RUN, read `summary.json`, export – and reached from the Engine reference ([5.8](05-lifecycles.md#58-re-application) (8)).

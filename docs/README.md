@@ -1,6 +1,6 @@
 # Documentation
 
-**Start with [the user guide](./USER-GUIDE.md)** if you want a complete, reproducible example; the [FAIRmorph Specification v0.1](./spec/README.md) defines what the Engine does and guarantees.
+**Start with [the user guide](./USER-GUIDE.md)** if you want a complete, reproducible example; the [FAIRmorph Specification v0.2](./spec/README.md) defines what the Engine does and guarantees.
 
 This is documentation for the **Python Engine vertical proof of concept** (Python package version `0.1.0`). It is **not** the separate Workbench UI documentation and does not claim a production-ready biodiversity publication product.
 

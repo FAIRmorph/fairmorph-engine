@@ -1,6 +1,6 @@
 # Where things are in the code
 
-The architecture of FAIRmorph – components, process model, project storage, integrity and distribution – is defined in the [FAIRmorph Specification v0.1](spec/README.md), [chapter 4](spec/04-architecture.md). This page only maps it to the Engine's source code in `src/fairmorph_engine/`.
+The architecture of FAIRmorph – components, process model, project storage, integrity and distribution – is defined in the [FAIRmorph Specification v0.2](spec/README.md), [chapter 4](spec/04-architecture.md). This page only maps it to the Engine's source code in `src/fairmorph_engine/`.
 
 | Module | Implements |
 | --- | --- |

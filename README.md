@@ -6,7 +6,7 @@ The Engine is the processing core of [FAIRmorph](https://www.fairmorph.org/): op
 
 > **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not production-ready software.
 
-The Engine implements the [FAIRmorph Specification v0.1](docs/spec/README.md) as a proof of concept. The specification defines what FAIRmorph does and guarantees and marks what is *Planned*.
+The Engine implements the [FAIRmorph Specification v0.2](docs/spec/README.md) as a proof of concept. The specification defines what FAIRmorph does and guarantees and marks what is *Planned*.
 
 ## What the demonstrator shows
 
@@ -42,7 +42,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 - **[Installation](INSTALL.md)** — setup, verification and platform notes
 - **[User guide](docs/USER-GUIDE.md)** — first complete workflow from CSV to verified RUN
 - **[Documentation index](docs/README.md)** — choose the right guide
-- **[FAIRmorph Specification v0.1](docs/spec/README.md)** — principles, architecture, lifecycles, contracts, exports and the architecture decisions
+- **[FAIRmorph Specification v0.2](docs/spec/README.md)** — principles, architecture, lifecycles, contracts, exports and the architecture decisions
 - **[CLI and Python API](docs/API-REFERENCE.md)** — commands and interfaces
 - **[Where things are in the code](docs/ARCHITECTURE.md)** — the specification mapped to the Engine's modules
 - **[Operations and tests](docs/OPERATIONS.md)** — CI, verification and recovery

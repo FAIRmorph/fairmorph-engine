@@ -24,6 +24,8 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 
 **Conversion** – Part of a field definition: a source token, such as the empty cell, with the value it stands for and the meaning that justifies it. Every converted cell is a recorded change ([5.2](05-lifecycles.md#52-field-definitions) (3)).
 
+**Correction** – A confirmed, append-only record by which a person replaces one located value of a source object, or leaves out one row, with a reason. Every corrected value is a recorded change. *Planned* ([5.11](05-lifecycles.md#511-manual-corrections)).
+
 **Dataset description** – Title, creators, abstract, licence and language of a dataset, stored as approved revisions. An input of exports, not of RUNs ([5.7](05-lifecycles.md#57-export) (3)).
 
 **Demonstrated / Partial / Planned** – The status vocabulary for capabilities. *Demonstrated* means shown in the proof of concept and covered by tests, not ready for productive use ([1.6](01-overview.md#16-conventions)).
@@ -44,6 +46,10 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 
 **Finding** – A value outside a confirmed limit. It is kept unchanged and recorded with its source location ([5.4](05-lifecycles.md#54-run-and-audit) (1)).
 
+**Geographic role** – The part of a field definition that declares a field as latitude or longitude, with its coordinate reference system; the geographic checks apply to it. *Planned* ([5.12](05-lifecycles.md#512-geographic-and-metadata-checks)).
+
+**Guided dialog** – The questions of the Workbench by which a person writes a rule file: facts first, then one question per part of a field definition; every answer is a field revision. *Planned* ([5.9](05-lifecycles.md#59-guided-dialog)).
+
 **Handshake** – The command whose result reports the protocol version, the Engine version, contract versions and the available commands; clients check it before working with the Engine ([4.2](04-architecture.md#42-process-model-and-protocol)).
 
 **Import** – Storing one file byte for byte in the object store with an import record. An import interprets nothing ([5.5](05-lifecycles.md#55-import)).
@@ -58,9 +64,15 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 
 **Object store** – The folder of a project that holds every imported file byte for byte, addressed by its SHA-256 ([4.3](04-architecture.md#43-project-storage)).
 
+**Part** – One of several imported files that a resource reads as one table, in the order of its binding. *Planned* ([5.5](05-lifecycles.md#55-import) (11)).
+
+**Preview** – An application of the selected rule file, including unconfirmed revisions, that shows what a RUN would do and writes nothing into the project. It is not evidence. *Planned* ([5.10](05-lifecycles.md#510-preview)).
+
 **Project** – One self-contained folder holding originals, decisions, RUNs and exports; written only by the Engine ([4.3](04-architecture.md#43-project-storage)).
 
 **Published table** – A table a RUN writes as its result, named in the rule file's `outputs` ([5.1](05-lifecycles.md#51-rule-file) (5)).
+
+**Python interface** – The module `fairmorph_engine.api`, with one function per protocol method and the same parameters, results and errors. *Planned* ([4.10](04-architecture.md#410-python-interface)).
 
 **Re-application** – Running a confirmed rule file on other source files of the same kind. *Planned* ([5.8](05-lifecycles.md#58-re-application)).
 
@@ -80,7 +92,11 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 
 **Step** – One declarative transformation in a rule file, using an allowlisted operator, with a readable purpose and the fields it uses ([5.1](05-lifecycles.md#51-rule-file) (5)).
 
+**Structural check** – The check of a bound file against its declared format – encoding, header, row width, blank rows – made with Frictionless, without field definitions. *Planned* ([5.5](05-lifecycles.md#55-import) (10)).
+
 **Suggestion** – A proposed answer from documentation, a codebook, schema detection or AI assistance. It is recorded with its origin and never counts as confirmation ([2.3](02-principles.md#23-people-decide-meaning) (2)).
+
+**Survey description** – The part of a rule file that states the survey type, its scope (target taxa, area, time), its effort and whether absences are reported. *Planned* ([5.9](05-lifecycles.md#59-guided-dialog) (1), [8.7](08-exports.md#87-humboldt-extension)).
 
 **Test report** – The presentation of one RUN for people, derived only from its audit ([5.6](05-lifecycles.md#56-test-reports)).
 

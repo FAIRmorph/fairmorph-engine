@@ -29,12 +29,14 @@ Details: [4. Architecture](04-architecture.md).
 
 **MVP** – the scope of the funded development, defined by the Prototype Fund application:
 
-- Import of CSV and Excel tables and of image metadata (capture time, location); original files stay unchanged.
-- A dialog for field meanings, units, missing values and mappings; decisions and approvals are stored as versions. Questions about survey scope, effort and reported absences follow the Humboldt Extension to Darwin Core.
-- Reproducible processing with preview and a field-level audit: every changed value, every value that could not be processed and every validation finding is recorded with its source location, rule and values ([2.11](02-principles.md#211-every-change-is-traceable)). Test reports for people summarise the audit and lead to the individual values.
+- Import of CSV and Excel tables and of image metadata (capture time, location) with structural checks by Frictionless; original files stay unchanged; datasets in several files ([5.5](05-lifecycles.md#55-import)).
+- A dialog for field meanings, units, missing values and mappings; decisions and approvals are stored as versions. Questions about survey scope, effort and reported absences follow the Humboldt Extension to Darwin Core ([5.9](05-lifecycles.md#59-guided-dialog)).
+- Reproducible processing with preview ([5.10](05-lifecycles.md#510-preview)) and a field-level audit: every changed value, every value that could not be processed and every validation finding is recorded with its source location, rule and values ([2.11](02-principles.md#211-every-change-is-traceable)). Test reports for people summarise the audit and lead to the individual values.
+- Manual corrections of single values, recorded with their reason ([5.11](05-lifecycles.md#511-manual-corrections)); geographic checks of coordinates and checks of the dataset description ([5.12](05-lifecycles.md#512-geographic-and-metadata-checks)).
 - Exports: Frictionless Data Package, Darwin Core Archive, Darwin Core Data Package (ratified by TDWG in 2026), EML metadata, GeoJSON. Darwin Core outputs describe survey scope, effort and reported absences with the Humboldt Extension (`eco:`). Every export is derived from the same confirmed decisions ([2.8](02-principles.md#28-standards-first)).
-- Re-application of approved rules to new source files.
-- Installable desktop software with bundled Engine for Windows and Linux; Engine usable via command line and Python.
+- Re-application of approved rules to new source files, including weather, movement and other data that belong to the observations ([5.8](05-lifecycles.md#58-re-application)).
+- Installable desktop software with bundled Engine for Windows and Linux, released as a documented open-source beta ([4.9](04-architecture.md#49-distribution) (7)); Engine usable via command line and a Python interface ([4.10](04-architecture.md#410-python-interface)).
+- Documented limits measured on reference data, tests with researchers on a second dataset, and a case study ([9.6](09-quality-and-evidence.md#96-limits-and-performance), [9.7](09-quality-and-evidence.md#97-tests-with-researchers-and-case-study)).
 
 **Demonstrator for Spec v0.1** – the vertical proof of concept ([3.1](03-development-policy.md#31-vertical-slices-not-a-finished-product)) that accompanies this specification. It adds no MVP feature in breadth. It harmonises the existing building blocks and connects them into one continuous path through the Workbench, using a bundled excerpt of the real CS-PHOC dataset (weekly seal census counts, CC0; [us-amlr/cs-phoc](https://github.com/us-amlr/cs-phoc)). Its message is: *my answer about a field is provably in the result, and nothing was changed silently.*
 
@@ -51,7 +53,7 @@ The demonstrator is designed for a reviewer who installs it alone, without prior
 
 Each step runs through the Engine as specified in [chapter 4](04-architecture.md). The website page *Try the demonstrator* follows exactly this path, including the warnings of unsigned builds on first start. Harmonisation within the demonstrator covers one message protocol over the one-shot transport, one RUN path, contracts in one place, consistent public names in English, and a reproducible release build with a recorded Engine commit. Existing exports are labelled with their actual depth.
 
-Not part of the demonstrator: own data beyond import, Excel import, image metadata, Frictionless validation of imports and exports, the guided field-semantics dialog for arbitrary fields, conversion rules beyond the one shown, filtering and paging of large audits and comparison of two RUNs in the audit view, preview, re-application to new source files, GeoJSON export, and the session transport with the move of the protocol to JSON-RPC 2.0 ([4.2](04-architecture.md#42-process-model-and-protocol)). They remain *Planned* until the funded development.
+Not part of the demonstrator: own data beyond import, Excel import, image metadata, Frictionless validation of imports and exports, datasets in several files, the guided field-semantics dialog for arbitrary fields, conversion rules beyond the one shown, filtering and paging of large audits and comparison of two RUNs in the audit view, preview, manual corrections, geographic and metadata checks, re-application to new source files, GeoJSON export, the supported Python interface, and the session transport with the move of the protocol to JSON-RPC 2.0 ([4.2](04-architecture.md#42-process-model-and-protocol)). They remain *Planned* until the funded development.
 
 **Backlog** – described elsewhere or later, not part of the MVP:
 
@@ -75,4 +77,4 @@ This specification describes the target design and the scope of the current demo
 
 ## 1.7 Versioning
 
-This document is *FAIRmorph Specification v0.1*. Specification versions are independent of the package versions of Engine and Workbench and of the versions of individual contracts. Rules that apply "until Spec 1.0" are defined in [3. Development policy](03-development-policy.md).
+This document is *FAIRmorph Specification v0.2*. Specification versions are independent of the package versions of Engine and Workbench and of the versions of individual contracts. Rules that apply "until Spec 1.0" are defined in [3. Development policy](03-development-policy.md).
