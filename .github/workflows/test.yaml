@@ -90,3 +90,20 @@ jobs:
           for result in $RESULTS; do
             [ "$result" = "success" ] || exit 1
           done
+
+  notify:
+    # After a push to main that passed: tell the Workbench and Validations, so the
+    # automation app opens a pull request in each that pins this Engine commit.
+    name: Notify the repositories that pin the Engine
+    if: github.event_name == 'push'
+    needs: [required]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send engine-updated
+        uses: FAIRmorph/.github/actions/dispatch@main
+        with:
+          app-id: ${{ secrets.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          repositories: fairmorph-workbench,fairmorph-validations
+          event-type: engine-updated
+          revision: ${{ github.sha }}
