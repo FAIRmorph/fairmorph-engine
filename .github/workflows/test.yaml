@@ -3,7 +3,15 @@ name: Engine CI (Lint & Test)
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# Pull requests: a newer push replaces the running check. Pushes to main: one run per
+# commit, never cancelled, so every commit on main carries its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -66,3 +74,19 @@ jobs:
             echo
             coverage report --format=markdown || true
           } >> "$GITHUB_STEP_SUMMARY"
+
+  required:
+    # The one check the ruleset of main requires: it passes only when every job above passed.
+    name: required
+    if: always()
+    needs: [metadata, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done
