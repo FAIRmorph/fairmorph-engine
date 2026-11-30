@@ -53,7 +53,7 @@ Import, RUN and export are separate steps. An import never runs processing. A RU
 ## 2.9 Problems are kept, not hidden
 
 1. Values that cannot be processed under the approved rules MUST be kept unchanged and reported with their source location.
-2. FAIRmorph MUST NOT correct data automatically based on validation findings.
+2. FAIRmorph MUST NOT correct data automatically based on validation findings. A person MAY correct a single located value; such a correction is a confirmed, recorded decision and every corrected value is a recorded change ([5.11](05-lifecycles.md#511-manual-corrections)).
 3. Data problems and system failures (storage, protocol, crash) are reported as different error classes ([4.2](04-architecture.md#42-process-model-and-protocol)). *Planned* with the JSON-RPC 2.0 protocol: today the Engine reports a missing confirmation with its own code (`approval_required`); every other failure carries only a message.
 
 ## 2.10 Evidence means what it says

@@ -31,6 +31,13 @@ The catalogue (`catalog/catalog.sqlite`) is not a contract. Only the Engine read
 
 Not yet defined by a schema: the input snapshot and the protocol messages. Both are *Planned*: the input snapshot gets a schema; the protocol gets one with the move to JSON-RPC 2.0 ([4.2](04-architecture.md#42-process-model-and-protocol)).
 
+*Planned* with the features of the MVP:
+
+- `fairmorph.correction/1` – a manual correction or its retraction ([5.11](05-lifecycles.md#511-manual-corrections)), in `configurations/corrections/<sha256>.json`, checked when written and before every RUN; the input snapshot names the corrections a RUN applied.
+- `fairmorph.rules/1` gains optional properties: the formats `xlsx` and `image-metadata` with sheet and header row, `parts` ([5.5](05-lifecycles.md#55-import) (8)–(11)), the survey description ([5.9](05-lifecycles.md#59-guided-dialog) (6)), and in field definitions the geographic role, the coordinate reference system and the time zone ([5.2](05-lifecycles.md#52-field-definitions) (3)). Resources lose `resource_id` when bindings move out of the rule file ([5.5](05-lifecycles.md#55-import) (4)); a valid rule file then becomes invalid, so the version changes to `fairmorph.rules/2` ([7.4](#74-versions) (1)).
+- `fairmorph.run-values` gains the entry kind `corrected` and a column for the part of the source location that is neither row nor column – the sheet of a workbook, the tag of an image ([5.5](05-lifecycles.md#55-import) (8), (9)). Its version changes, because readers must know the new kind.
+- The Python interface returns the results of the protocol and has no contract of its own ([4.10](04-architecture.md#410-python-interface)).
+
 ## 7.3 Standard schemas
 
 Exports are checked against the schemas of the target standards, not against FAIRmorph contracts ([2.8](02-principles.md#28-standards-first) (3)). The Engine ships unchanged copies of them under `src/fairmorph_engine/standards/`, each with its source and version:

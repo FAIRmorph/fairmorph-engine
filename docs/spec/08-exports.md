@@ -86,7 +86,7 @@ Not checked or not supported today:
 - EML holds no coverage (time span, area, taxa), no keywords, no project and no description of the tables' attributes.
 - The EML `packageId` names the RUN. Two exports of one RUN with different dataset description revisions therefore share it.
 
-*Planned:* checks of term names against a bundled Darwin Core term list; uniqueness of all record identifiers; the `MeasurementOrFact` extension; parent events with the cycle check; EML coverage derived from the published tables; the terms of [8.3](#83-terms-from-confirmed-meanings); terms of other namespaces, such as the Humboldt Extension ([8.7](#87-humboldt-extension)).
+*Planned:* checks of term names against a bundled Darwin Core term list; uniqueness of all record identifiers; the `MeasurementOrFact` extension; parent events with the cycle check; EML coverage derived from the published tables; the metadata checks of [5.12](05-lifecycles.md#512-geographic-and-metadata-checks); the terms of [8.3](#83-terms-from-confirmed-meanings); terms of other namespaces, such as the Humboldt Extension ([8.7](#87-humboldt-extension)).
 
 ## 8.6 Darwin Core Data Package
 
@@ -114,4 +114,4 @@ Not checked or not supported today:
 
 ## 8.9 Sensitive content
 
-*Planned.* Before an export is written, the Engine lists content of the package that may need protection – columns with person names, precise locations, location metadata of images – and the user decides what to publish. FAIRmorph does not decide what is sensitive and removes nothing on its own; generalising or leaving out values is a confirmed step of a RUN ([2.3](02-principles.md#23-people-decide-meaning), [2.11](02-principles.md#211-every-change-is-traceable)).
+*Planned.* Before an export is written, the Engine lists content of the package that may need protection – columns with person names, precise locations, location metadata and camera serial numbers of images ([5.5](05-lifecycles.md#55-import) (9)) – and the user decides what to publish. FAIRmorph does not decide what is sensitive and removes nothing on its own; generalising or leaving out values is a confirmed step of a RUN ([2.3](02-principles.md#23-people-decide-meaning), [2.11](02-principles.md#211-every-change-is-traceable)).

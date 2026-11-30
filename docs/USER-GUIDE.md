@@ -2,7 +2,7 @@
 
 This guide demonstrates a **complete, locally executable CSV-to-verified-RUN workflow** with a rule file. It uses synthetic data so the expected results are transparent and reproducible. No external biodiversity interpretation or Workbench UI is needed.
 
-**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. What the commands guarantee is defined in the [FAIRmorph Specification v0.1](spec/README.md), in particular [rule file, confirmation and RUN](spec/05-lifecycles.md).
+**Before you start:** Install Python 3.11+ and the Engine using [INSTALL.md](../INSTALL.md), then run `fairmorph-engine --help`. Run all commands below from the same working directory. What the commands guarantee is defined in the [FAIRmorph Specification v0.2](spec/README.md), in particular [rule file, confirmation and RUN](spec/05-lifecycles.md).
 
 ## 1. Prepare and import a small CSV
 

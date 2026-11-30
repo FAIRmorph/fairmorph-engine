@@ -16,7 +16,7 @@ The domain model names the kinds of ecological records that confirmed decisions 
 | **Occurrence** | An organism or a group of organisms recorded at a survey event: present, or absent where the confirmed decisions support it ([6.4](#64-answers-record-types-and-standards) (2)). | `Occurrence` |
 | **Measurement or fact** | A value of a property of a survey event or an occurrence, with its unit and method. | `MeasurementOrFact` |
 
-Media – images with their capture time and location – become a record type with the import of image metadata. Samples and material entities are backlog ([1.4](01-overview.md#14-scope)).
+Media – images with their capture time and location – become a record type with the import of image metadata ([5.5](05-lifecycles.md#55-import) (9)). Samples and material entities are backlog ([1.4](01-overview.md#14-scope)).
 
 ## 6.3 Identity and relations
 
@@ -46,3 +46,11 @@ These are decided in the funded development, with the people who use FAIRmorph a
 | When is a count an occurrence with `individualCount`, and when a measurement of an event? | July – field-semantics dialog; September – exports |
 | Absence: is the confirmed meaning of zero enough, or must the survey event also state its scope (target taxa, reported absences) before an export states `absent`? | July – field-semantics dialog; September – exports |
 | Which survey types the MVP offers, and the survey type of the second dataset | October – tests with researchers and the second dataset |
+| Excel: can formatting carry meaning that a question must capture – a colour that marks uncertain values, a comment on a cell – and how is it expressed without changing the original ([5.5](05-lifecycles.md#55-import) (8))? | June – Excel import |
+| Time: how is the time zone of a date-time stated, and the offset of a camera clock – as part of the field definition, or as a conversion or step with its own audit ([5.5](05-lifecycles.md#55-import) (8), (9))? | June – import of image metadata |
+| Image metadata: which tags beyond capture time and position matter (trigger, sequence and temperature of camera traps), and what a position of 0°/0° or without a fix means by default in the dialog ([5.5](05-lifecycles.md#55-import) (9)) | June – import of image metadata; October – second dataset |
+| Several files: when two rows in different parts are the same record, a repeat count or two records – and which question decides it ([5.5](05-lifecycles.md#55-import) (11)) | June – datasets in several files |
+| Which questions the guided dialog asks per survey type and data type, and in which order ([5.9](05-lifecycles.md#59-guided-dialog) (3)) | July – field-semantics dialog; August and October – usability tests |
+| Coordinates: is a coordinate uncertainty (`coordinateUncertaintyInMeters`) asked per dataset, and what does a person state when the reference system is not known ([5.12](05-lifecycles.md#512-geographic-and-metadata-checks))? | July – field-semantics dialog; September – exports |
+| Corrections: does an export mark corrected values for reuse – for example in a remarks term – or only count them in the processing summary ([5.11](05-lifecycles.md#511-manual-corrections) (8))? | September – exports |
+| Other kinds of data: which time window relates weather or movement records to an observation, and when a record without a partner within the window is a gap rather than a finding ([5.8](05-lifecycles.md#58-re-application) (7)) | October – second dataset |
