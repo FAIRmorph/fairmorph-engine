@@ -4,7 +4,7 @@ All notable changes of the FAIRmorph Engine. Versions follow the package version
 
 ## 0.1.0 – 2026-11-29
 
-First release. Implements the [FAIRmorph Specification v0.1](docs/spec/README.md) as a proof of concept; not for productive use.
+First release. Implements the [FAIRmorph Specification v0.1](https://github.com/FAIRmorph/fairmorph-engine/blob/v0.1.0/docs/spec/README.md) as a proof of concept; not for productive use.
 
 - Projects: content-addressed object store for unchanged originals, SQLite catalogue, project verification.
 - Rule files (`fairmorph.rules/1`): Table Schema field definitions with the `fairmorph` extension, steps with purpose from an allow-list of operators, export mappings; append-only confirmations per field revision and rule set revision.

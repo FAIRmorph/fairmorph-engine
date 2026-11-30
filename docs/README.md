@@ -1,6 +1,6 @@
 # Documentation
 
-**Start with [the user guide](./USER-GUIDE.md)** if you want a complete, reproducible example; the [FAIRmorph Specification v0.2](./spec/README.md) defines what the Engine does and guarantees.
+**Start with [the user guide](./USER-GUIDE.md)** if you want a complete, reproducible example; the [FAIRmorph Specification v0.2](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/README.md) defines what the Engine does and guarantees.
 
 This is documentation for the **Python Engine vertical proof of concept** (Python package version `0.1.0`). It is **not** the separate Workbench UI documentation and does not claim a production-ready biodiversity publication product.
 
@@ -13,14 +13,14 @@ These links target the canonical files in this repository. On [fairmorph.org](ht
 | How do I install the Engine? | [Installation](../INSTALL.md) |
 | How do I import a CSV, write and confirm a rule file, execute, verify and export a Data Package? | [User guide: fully worked example](./USER-GUIDE.md) |
 | How do I answer a question about a field and change the answer? | [User guide, section 5](./USER-GUIDE.md#5-change-the-answer-about-a-field) |
-| How do confirmations, rule file revisions and RUNs relate? | [Specification, chapter 5](./spec/05-lifecycles.md) |
+| How do confirmations, rule file revisions and RUNs relate? | [Specification, chapter 5](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/05-lifecycles.md) |
 | Which CLI commands and Python functions actually exist? | [CLI and Python API](./API-REFERENCE.md) |
-| What files are created and what does a verified RUN mean? | [Specification, chapter 4](./spec/04-architecture.md) |
-| What are the JSON contracts and export limits? | [Specification, chapters 7 and 8](./spec/07-contracts.md) |
+| What files are created and what does a verified RUN mean? | [Specification, chapter 4](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/04-architecture.md) |
+| What are the JSON contracts and export limits? | [Specification, chapters 7 and 8](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/07-contracts.md) |
 | Where is a part of the specification in the code? | [Where things are in the code](./ARCHITECTURE.md) |
 | How do I test, recover and operate the PoC safely? | [Operations](./OPERATIONS.md) and [RUN recovery](./RUN-RECOVERY.md) |
-| Which capabilities are implemented versus deferred? | [Specification, 1.4 Scope](./spec/01-overview.md#14-scope) and the *Planned* marks in every chapter |
-| Why is it built this way? | [Specification, chapter 10: architecture decisions](./spec/10-architecture-decisions.md) |
+| Which capabilities are implemented versus deferred? | [Specification, 1.4 Scope](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/01-overview.md#14-scope) and the *Planned* marks in every chapter |
+| Why is it built this way? | [Specification, chapter 10: architecture decisions](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/10-architecture-decisions.md) |
 | What has actually passed on real research data? | [Independent CS-PHOC validation results](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md) |
 
 ## Terminology reviewers should distinguish

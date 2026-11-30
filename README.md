@@ -7,7 +7,7 @@
 - **What it does:** It turns tables of field data (CSV) into a checked, documented dataset that can be published — for example as a Darwin Core Archive, the format biodiversity portals such as GBIF use.
 - **How it decides:** It never guesses what a column means. It applies only what a person has written down and confirmed: what a column holds, its unit and limits, what `0` and an empty cell mean.
 - **What it records:** The original files are never changed. Every value it changes, rejects or flags is recorded with file, row and column, and every result can be checked again later.
-- **How to use it:** From the command line or Python, or through the Workbench desktop app, which bundles it. This repository also holds the [FAIRmorph Specification](docs/spec/README.md), which defines what FAIRmorph does and guarantees.
+- **How to use it:** From the command line or Python, or through the Workbench desktop app, which bundles it. The [FAIRmorph Specification](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/README.md) defines what FAIRmorph does and guarantees.
 
 ## Part of FAIRmorph
 
@@ -45,7 +45,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 ## In this repository
 
 - `src/fairmorph_engine/` — the command line (`cli.py`), the processing core (`core/`), the contracts as JSON Schema (`contracts/`) and the bundled EML and Darwin Core schemas (`standards/`)
-- `docs/` — the guides below; `docs/spec/` the specification
+- `docs/` — the guides below
 - `tests/` — the test suite, run on Linux, Windows and macOS for every pull request
 - `requirements/`, `scripts/lock.py` — hashed dependency locks for reproducible installs
 
@@ -54,7 +54,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 - **[Installation](INSTALL.md)** — setup, verification and platform notes
 - **[User guide](docs/USER-GUIDE.md)** — first complete workflow from CSV to verified RUN
 - **[CLI and Python API](docs/API-REFERENCE.md)** — commands and interfaces
-- **[FAIRmorph Specification v0.2](docs/spec/README.md)** — principles, architecture, lifecycles, contracts, exports and the architecture decisions
+- **[FAIRmorph Specification v0.2](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/README.md)** — principles, architecture, lifecycles, contracts, exports and the architecture decisions
 - **[Where things are in the code](docs/ARCHITECTURE.md)** — the specification mapped to the Engine's modules
 - **[Operations and tests](docs/OPERATIONS.md)** — CI, verification and recovery
 - **[Documentation index](docs/README.md)** and **[changelog](CHANGELOG.md)**
@@ -65,6 +65,6 @@ The Engine runs entirely on your computer: no network code, no telemetry, no acc
 
 ## How FAIRmorph is developed
 
-FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The [AI policy](https://github.com/FAIRmorph/.github/blob/main/AI_POLICY.md) says what the assistant does and does not do. Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([development policy](docs/spec/03-development-policy.md)).
+FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The [AI policy](https://github.com/FAIRmorph/.github/blob/main/AI_POLICY.md) says what the assistant does and does not do. Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([development policy](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/03-development-policy.md)).
 
 Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
