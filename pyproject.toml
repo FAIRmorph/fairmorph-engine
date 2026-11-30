@@ -91,6 +91,16 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-v --strict-markers"
 
+[tool.coverage.run]
+branch = true
+source = ["fairmorph_engine"]
+
+[tool.coverage.report]
+# Lower bound for line and branch coverage together; CI fails below it.
+fail_under = 84
+show_missing = true
+skip_covered = false
+
 [tool.setuptools.package-data]
 "fairmorph_engine" = [
     "contracts/*.schema.json",
