@@ -62,7 +62,7 @@ Not part of the demonstrator: own data beyond import, Excel import, image metada
 - Built-in backup and restore (see [4.6](04-architecture.md#46-integrity-recovery-and-backup)).
 - Media bundles and Darwin Core multimedia extensions; resumable bulk import from memory cards.
 - Multi-user operation, role concept, review by a second person.
-- Provenance export as RO-Crate or W3C PROV; import of OpenRefine operation histories.
+- Provenance export as RO-Crate ([8.10](08-exports.md#810-ro-crate)) or W3C PROV; import of OpenRefine operation histories.
 - macOS.
 
 ## 1.5 Positioning

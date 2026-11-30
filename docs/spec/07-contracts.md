@@ -47,7 +47,7 @@ Exports are checked against the schemas of the target standards, not against FAI
 | EML 2.2.0 | `eml/2.2.0/*.xsd` | `eml.xml` in a Darwin Core Archive |
 | Darwin Core text guide | `dwca/tdwg_dwc_text.xsd` | `meta.xml` in a Darwin Core Archive |
 
-Frictionless Data Package and Table Schema validation of exports is *Planned* ([5.7](05-lifecycles.md#57-export) (7)). Which checks an export ran is stated in its result.
+Frictionless Data Package and Table Schema validation of exports is *Planned* ([5.7](05-lifecycles.md#57-export) (7)). *Planned:* vocabulary extracts for the guided dialog, each with its source, version and SHA-256, in the same place ([5.13](05-lifecycles.md#513-vocabulary-references) (3)). Which checks an export ran is stated in its result.
 
 ## 7.4 Versions
 
