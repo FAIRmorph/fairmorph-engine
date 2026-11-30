@@ -13,6 +13,7 @@ url: "https://www.fairmorph.org"
 authors:
   - given-names: "Titus"
     family-names: "Keuler"
+    orcid: "https://orcid.org/0009-0002-1513-3423"
 contact:
   - name: "FAIRmorph"
     email: "contact@fairmorph.org"
