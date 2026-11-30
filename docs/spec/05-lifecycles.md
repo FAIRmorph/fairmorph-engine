@@ -1,6 +1,6 @@
 # 5. Lifecycles
 
-In the order of use: files are imported ([5.5](#55-import)); a rule file holds the decisions about them ([5.1](#51-rule-file), [5.2](#52-field-definitions)); people confirm them ([5.3](#53-confirmation)); a RUN applies them and records the audit ([5.4](#54-run-and-audit)); test reports show the result to people ([5.6](#56-test-reports)); exports derive standard formats from one RUN ([5.7](#57-export)); re-application runs the same confirmed decisions on other files ([5.8](#58-re-application)). The guided dialog ([5.9](#59-guided-dialog)) and the preview ([5.10](#510-preview)) lead to confirmed decisions; manual corrections ([5.11](#511-manual-corrections)) and the geographic and metadata checks ([5.12](#512-geographic-and-metadata-checks)) are part of a RUN and an export.
+In the order of use: files are imported ([5.5](#55-import)); a rule file holds the decisions about them ([5.1](#51-rule-file), [5.2](#52-field-definitions)); people confirm them ([5.3](#53-confirmation)); a RUN applies them and records the audit ([5.4](#54-run-and-audit)); test reports show the result to people ([5.6](#56-test-reports)); exports derive standard formats from one RUN ([5.7](#57-export)); re-application runs the same confirmed decisions on other files ([5.8](#58-re-application)). The guided dialog ([5.9](#59-guided-dialog)) and the preview ([5.10](#510-preview)) lead to confirmed decisions; manual corrections ([5.11](#511-manual-corrections)) and the geographic and metadata checks ([5.12](#512-geographic-and-metadata-checks)) are part of a RUN and an export. Vocabulary references ([5.13](#513-vocabulary-references)) are part of field definitions.
 
 ## 5.1 Rule file
 
@@ -33,7 +33,7 @@ In the order of use: files are imported ([5.5](#55-import)); a rule file holds t
 
    A field definition MAY also hold **conversions** (`conversions`): a source token, such as the empty cell, with the value it stands for and the meaning that justifies it – for example an empty cell that means "no pups present" and is read as `0` ([2.4](02-principles.md#24-missing-is-not-zero) (2)). A token is either a missing-value token or a converted token, never both. The converted value is of the field's type and is checked against its limits like any other value. A conversion is part of the field revision; it is confirmed with the field and applied only in that revision. Today conversions are supported for number fields (`integer`, `number`).
 
-   *Planned* in `fairmorph`: the geographic role of a coordinate field (latitude or longitude) with its coordinate reference system ([5.12](#512-geographic-and-metadata-checks)), and the time zone of a date-time field, or that it is unknown ([5.5](#55-import) (8), (9)).
+   *Planned* in `fairmorph`: the geographic role of a coordinate field (latitude or longitude) with its coordinate reference system ([5.12](#512-geographic-and-metadata-checks)), and the time zone of a date-time field, or that it is unknown ([5.5](#55-import) (8), (9)); references to vocabulary terms for what the field measures, its unit and its counting unit ([5.13](#513-vocabulary-references)).
 4. The **field revision** is the SHA-256 of the canonical field definition. A field that is unchanged in a new rule file keeps its revision.
 5. A field definition MAY be incomplete and marked `unresolved`. It cannot be confirmed in that state.
 6. To prepare the questions about a field, the Engine reports facts about its source column – the number of cells, empty cells, cells holding zero and sample values. It offers no suggested answer ([2.3](02-principles.md#23-people-decide-meaning)).
@@ -233,3 +233,31 @@ The same checks apply to the positions of image metadata ([5.5](#55-import) (9))
 10. **Consistency with the data.** Where the dataset description states a time span or an area, published values outside it are a finding of the export result, with their count and the first source locations.
 
 A metadata check changes no description and fills in nothing. Its results are listed in the export result and in the export manifest.
+
+## 5.13 Vocabulary references
+
+*Planned.* A field definition can say in terms of existing vocabularies what a field holds, so that other people and machines understand it without reading its description ([2.8](02-principles.md#28-standards-first) (4)). A reference is part of the field definition and is confirmed with it; it is a statement of meaning, which a person makes ([2.3](02-principles.md#23-people-decide-meaning)).
+
+1. **What can be referenced.** In the `fairmorph` extension of a field definition ([5.2](#52-field-definitions) (3)):
+   - the *variable* the field measures, described following I-ADOPT: the property, the object of interest and, where they apply, the matrix, the context and constraints – each a term of a vocabulary or ontology, such as PATO for properties, ENVO for environments, or a taxon identifier from WoRMS or the GBIF Backbone for an object of interest;
+   - the *unit*, as a term of a unit vocabulary (QUDT) together with its UCUM code;
+   - the *counting unit* of a count (individuals, nests, pairs …), as a term where a vocabulary provides one (6).
+
+   A field of identifiers, dates or free text needs no variable reference. Values in a column, such as taxon names or life stages, are not field definitions; their terms are set by steps or derived from confirmed meanings ([8.3](08-exports.md#83-terms-from-confirmed-meanings)).
+2. **Form of a reference.** A reference holds the IRI of the term, its label as the person saw it, and the name and version of the vocabulary it was taken from. The label is kept so that the definition stays readable without the vocabulary. A field definition without references is complete; references are never required for a RUN.
+3. **Offline.** The Engine resolves no IRI while it reads, runs or exports ([2.1](02-principles.md#21-local-and-offline)). The guided dialog ([5.9](#59-guided-dialog)) offers terms from vocabulary extracts bundled with the Engine, each with its source, version and SHA-256 ([7.3](07-contracts.md#73-standard-schemas)). A person can also enter an IRI and its label. Retrieving a newer extract happens only on an explicit action of the person, through the Engine, and is treated like an import: stored unchanged, with checksum, source and time of retrieval.
+4. **No choice by FAIRmorph.** The Engine never chooses a term. Where the dialog offers a term because its label matches the column name or the description, it is a suggestion with its origin, and it becomes part of the definition only when the person confirms it ([2.3](02-principles.md#23-people-decide-meaning) (2)).
+5. **Stability.** A new version of a vocabulary changes no confirmed definition. A term that a vocabulary marks as deprecated is reported as a finding when the field is next reviewed; replacing it is a new field revision ([5.2](#52-field-definitions) (7)).
+6. **No vocabulary of FAIRmorph's own.** FAIRmorph publishes no term set with IRIs of its own. The properties FAIRmorph adds to a field definition are expressed with terms of existing standards where these have one:
+   - the meaning of a missing-value token by a nil reason of the OGC (`missing`, `unknown`, `inapplicable`, `withheld`);
+   - the meaning of zero `absence` by the Darwin Core term `occurrenceStatus` and, for the survey, by the Humboldt Extension ([8.3](08-exports.md#83-terms-from-confirmed-meanings), [8.7](08-exports.md#87-humboldt-extension));
+   - the counting unit by a term of the vocabulary that Darwin Core recommends for `organismQuantityType`, where one exists.
+
+   Where no standard has a term, the property stays a value of the rule file contract ([7.2](07-contracts.md#72-index)) with its readable explanation, and an export writes it in readable form. Which standard terms carry which meaning is an open question ([6.6](06-domain-model.md#66-open-questions)).
+7. **In exports.** Every format writes the references where it has a place for them, from the confirmed definition of the source field of each column ([8.3](08-exports.md#83-terms-from-confirmed-meanings)):
+   - Data Package: `rdfType` of the Table Schema field for the variable, the `fairmorph` extension for everything else ([8.4](08-exports.md#84-frictionless-data-package));
+   - EML: semantic annotations of the attribute (`propertyURI`, `valueURI`) and the unit ([8.5](08-exports.md#85-darwin-core-archive-with-eml));
+   - Darwin Core: `measurementTypeID` and `measurementUnitID` for measurements, once they are exported ([6.5](06-domain-model.md#65-demonstrated-today));
+   - RO-Crate: `variableMeasured` with `propertyID` and `unitCode` ([8.10](08-exports.md#810-ro-crate)).
+
+   A column without references is exported with its description only; the export does not invent a reference.

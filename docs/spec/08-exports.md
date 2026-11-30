@@ -11,6 +11,7 @@ An export turns one completed RUN into a package in the format of a standard ([5
 | Darwin Core Data Package | Darwin Core as a Data Package ([8.6](#86-darwin-core-data-package)) | *Planned* | – | – |
 | Humboldt Extension in the Darwin Core outputs | Survey scope, effort and reported absences ([8.7](#87-humboldt-extension)) | *Planned* | – | – |
 | GeoJSON | Locations for GIS tools ([8.8](#88-geojson)) | *Planned* | – | – |
+| RO-Crate metadata of a package | Repositories and research data services that read RO-Crate ([8.10](#810-ro-crate)) | Backlog ([1.4](01-overview.md#14-scope)) | – | – (with it: an RO-Crate validator that runs offline) |
 
 The Workbench offers the Darwin Core Archive. The Data Package is available on the command line.
 
@@ -36,6 +37,7 @@ Some terms of a standard state a meaning, not a value: that an organism was abse
 | Unit terms, such as `sampleSizeUnit` and `measurementUnit` | The confirmed unit of the source field of the value term. Today a step writes the unit as a fixed value. | *Planned* |
 | What was counted, such as `lifeStage` and `sex` | The confirmed definition of the source field, once field definitions can state what is counted ([6.6](06-domain-model.md#66-open-questions)). Today steps build these values from the source column names. | *Planned* |
 | Survey scope, effort and reported absences (Humboldt Extension) | The confirmed description of the survey ([6.4](06-domain-model.md#64-answers-record-types-and-standards) (3), [8.7](#87-humboldt-extension)). | *Planned* |
+| Term identifiers, such as `measurementTypeID`, `measurementUnitID`, EML semantic annotations and Table Schema `rdfType` | The confirmed vocabulary references of the source field ([5.13](05-lifecycles.md#513-vocabulary-references) (7)). | *Planned* |
 
 ## 8.4 Frictionless Data Package
 
@@ -115,3 +117,21 @@ Not checked or not supported today:
 ## 8.9 Sensitive content
 
 *Planned.* Before an export is written, the Engine lists content of the package that may need protection – columns with person names, precise locations, location metadata and camera serial numbers of images ([5.5](05-lifecycles.md#55-import) (9)) – and the user decides what to publish. FAIRmorph does not decide what is sensitive and removes nothing on its own; generalising or leaving out values is a confirmed step of a RUN ([2.3](02-principles.md#23-people-decide-meaning), [2.11](02-principles.md#211-every-change-is-traceable)).
+
+## 8.10 RO-Crate
+
+*Backlog* ([1.4](01-overview.md#14-scope)). This section states how a package would describe its own origin in RO-Crate, so that repositories and research data services can read it without knowing FAIRmorph. The rules of [8.2](#82-rules-for-every-format) apply: the crate carries no audit and names no person who confirmed a decision.
+
+1. **Form.** The crate is an `ro-crate-metadata.json` file at the root of a package, next to the files it describes. It does not replace the descriptor of the package format: a Data Package keeps its `datapackage.json`, and both describe the same files. The export profile fixes the version of RO-Crate and the profile of the crate (Process Run Crate).
+2. **Where.** For the Data Package the crate is part of the package. For the Darwin Core Archive it is not placed inside `dwca.zip`, because portals read the archive by its own rules; whether FAIRmorph writes a crate around the archive is an open question ([6.6](06-domain-model.md#66-open-questions)).
+3. **The dataset.** The root of the crate takes name, description, licence, language, creators and contacts from the approved dataset description ([5.7](05-lifecycles.md#57-export) (3)), as the other formats do. Creators with an ORCID are identified by it.
+4. **The RUN as an action.** The crate describes the RUN the package was exported from as one action (`CreateAction`):
+   - *instrument*: the Engine as software (name, version, licence, source repository) and the rule file with its SHA-256 and rule set revision;
+   - *object*: each source file the RUN read, by name, size and SHA-256. Originals are described, not included;
+   - *result*: each published table in the package;
+   - *time*: the completion time of the RUN as recorded in its manifest, never the time of export ([8.2](#82-rules-for-every-format) (4));
+   - *agent*: none. Neither the person who started the RUN nor the people who confirmed decisions are named ([8.2](#82-rules-for-every-format) (6)).
+5. **The decisions.** For each column whose origin is one source field, the crate states what it measures (`variableMeasured`) from the confirmed field definition: name, description, unit and the vocabulary references of [5.13](05-lifecycles.md#513-vocabulary-references). The meaning of zero and of missing values is stated with the standard terms of [5.13](05-lifecycles.md#513-vocabulary-references) (6) where they exist, otherwise in readable form. Columns of several or unknown origins are named with their type only.
+6. **The processing.** The purpose of each step is listed in readable form, as in the EML `methods` section ([8.5](#85-darwin-core-archive-with-eml)), together with the audit totals. Source locations and individual values are not.
+7. **Checks.** The crate is checked against RO-Crate and the declared profile with a validator that runs offline, before the package is published. Without that check a package is not presented as an RO-Crate ([2.8](02-principles.md#28-standards-first) (3)).
+8. **Same bytes.** The crate is written in a fixed order of entities and properties and holds no time of export, so the same inputs give the same bytes ([8.2](#82-rules-for-every-format) (4)).

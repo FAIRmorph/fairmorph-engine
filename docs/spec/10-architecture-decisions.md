@@ -34,8 +34,9 @@ Rules for this chapter:
 | [22](#adr-22--manual-corrections-are-located-project-records) | Manual corrections are located project records | [5.11](05-lifecycles.md#511-manual-corrections) |
 | [23](#adr-23--the-engine-derives-steps-and-mappings-from-answers) | The Engine derives steps and mappings from answers | [5.9](05-lifecycles.md#59-guided-dialog) (5) |
 | [24](#adr-24--the-python-interface-is-the-protocol) | The Python interface is the protocol | [4.10](04-architecture.md#410-python-interface) |
+| [25](#adr-25--vocabulary-references-are-confirmed-properties-of-a-field-definition) | Vocabulary references are confirmed properties of a field definition | [5.13](05-lifecycles.md#513-vocabulary-references) |
 
-Records 1–19 are accepted with Specification v0.1. Records 20–24 are accepted with Specification v0.2.
+Records 1–19 are accepted with Specification v0.1. Records 20–25 are accepted with Specification v0.2.
 
 ## ADR 1 – Headless Engine, thin Workbench
 
@@ -216,7 +217,7 @@ Records 1–19 are accepted with Specification v0.1. Records 20–24 are accepte
 **Rejected alternatives.**
 
 - *The audit inside the package.* Portals ignore it, it enlarges the package and it publishes source locations.
-- *A provenance export now.* RO-Crate and W3C PROV stay backlog ([1.4](01-overview.md#14-scope)).
+- *A provenance export now.* RO-Crate and W3C PROV stay backlog ([1.4](01-overview.md#14-scope)); [8.10](08-exports.md#810-ro-crate) describes how RO-Crate fits without the audit.
 
 **Consequences.** The way from an export to its evidence is the export manifest, which names the RUN and the SHA-256 of its manifest. Confirming persons are named only in the project and in test reports ([5.6](05-lifecycles.md#56-test-reports) (4)). The people a package names are the creators and contacts of the approved dataset description.
 
@@ -352,3 +353,18 @@ Records 1–19 are accepted with Specification v0.1. Records 20–24 are accepte
 - *Declaring the internal modules public.* They would freeze the Engine's structure before Spec 1.0.
 
 **Consequences.** One set of tests covers every client. The interface changes exactly when the protocol changes ([3.2](03-development-policy.md#32-no-backward-compatibility-only-forward-consistency)).
+
+## ADR 25 – Vocabulary references are confirmed properties of a field definition
+
+**Context.** Data stewards, repositories and portals expect fields described by terms of shared vocabularies: units, properties, environments, taxa. FAIRmorph works offline, decides no meaning itself and keeps every decision as a revision. Vocabularies change over time.
+
+**Decision.** A field definition can hold references to vocabulary terms – IRI, label, vocabulary and version – for its variable, its unit and its counting unit. They are confirmed with the field like every other property. The Engine resolves no IRI while it works; the guided dialog offers terms from bundled, versioned extracts. FAIRmorph publishes no vocabulary of its own: its own properties, such as the meaning of a missing value, are expressed with terms of existing standards where these have one. Exports write references where the format has a place for them ([5.13](05-lifecycles.md#513-vocabulary-references)).
+
+**Rejected alternatives.**
+
+- *Online lookup of terms while working.* It breaks the offline principle and makes results depend on a service ([2.1](02-principles.md#21-local-and-offline)).
+- *References chosen automatically from column names.* A reference states a meaning, and meaning is decided by people ([2.3](02-principles.md#23-people-decide-meaning)).
+- *A FAIRmorph term set with IRIs of its own.* It would compete with existing vocabularies ([2.8](02-principles.md#28-standards-first) (1)) and oblige the project to keep every IRI resolvable.
+- *References required for every field.* Most source data have no such description yet; a missing reference must not block a RUN.
+
+**Consequences.** Field definitions become readable by machines without changing how a RUN reads values. The Engine bundles vocabulary extracts with their source and checksum ([7.3](07-contracts.md#73-standard-schemas)). Properties for which no standard has a term stay values of the rule file contract with a readable explanation.

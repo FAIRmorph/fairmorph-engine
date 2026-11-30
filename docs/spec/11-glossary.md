@@ -80,6 +80,8 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 
 **Resource** – A named input of a rule file with its format, for example `events` ([5.1](05-lifecycles.md#51-rule-file) (5)).
 
+**RO-Crate** – A way to describe a package of research data and its origin in one JSON-LD file. FAIRmorph would describe the RUN of a package in it, without audit and without persons. Backlog ([8.10](08-exports.md#810-ro-crate)).
+
 **Rule file** – The JSON document holding all decisions a RUN depends on: resources, field definitions, steps, outputs and export mappings. Stored content-addressed and never changed ([5.1](05-lifecycles.md#51-rule-file)).
 
 **Rule set revision** – The SHA-256 of a rule file without its fields, title and parent reference. Confirmations of the steps, outputs and mappings apply to it ([5.3](05-lifecycles.md#53-confirmation) (1)).
@@ -103,5 +105,7 @@ Terms as this specification uses them, in alphabetical order. The section in bra
 **Unresolved** – The state of a field definition whose meaning is not yet answered. It cannot be confirmed and blocks only the steps that use the field ([5.2](05-lifecycles.md#52-field-definitions) (5)).
 
 **Verification** – The check that a project, a RUN or an export still matches its recorded inputs and outputs. It proves integrity, not scientific correctness ([2.6](02-principles.md#26-reproducible-immutable-runs) (3), [2.10](02-principles.md#210-evidence-means-what-it-says)).
+
+**Vocabulary reference** – The IRI, label, vocabulary and version of a term that states what a field measures, its unit or its counting unit. Confirmed with the field ([5.13](05-lifecycles.md#513-vocabulary-references)).
 
 **Workbench** – The desktop application (Tauri, Rust, Svelte) that guides people through questions, shows sources, decisions and results and collects explicit confirmations. It processes no data ([4.1](04-architecture.md#41-components-and-responsibilities)).
