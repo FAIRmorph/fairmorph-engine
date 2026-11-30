@@ -1,0 +1,19 @@
+# Dependabot version updates.
+# Minor and patch updates arrive grouped per ecosystem once a week; a major
+# update arrives in its own pull request.
+# A cooldown skips releases younger than three days.
+# The Python locks in requirements/ are not listed: they are written by the
+# repository's lock script and checked in CI with --check.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
