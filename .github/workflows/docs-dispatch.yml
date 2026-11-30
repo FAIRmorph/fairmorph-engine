@@ -23,12 +23,14 @@ jobs:
     steps:
       - name: Generate short-lived GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ secrets.DOCS_APP_ID }}
           private-key: ${{ secrets.DOCS_APP_PRIVATE_KEY }}
           owner: FAIRmorph
           repositories: fairmorph.org
+          # repository_dispatch needs contents: write; nothing else.
+          permission-contents: write
 
       - name: Request documentation rebuild
         env:
