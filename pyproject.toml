@@ -27,6 +27,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: GIS",
     "Development Status :: 3 - Alpha",
@@ -67,7 +68,6 @@ identifier = "org.fairmorph.engine"
 development-status = "wip"
 date-created = "2026-10-27"
 programming-languages = ["Python"]
-operating-systems = ["Linux", "Windows", "macOS"]
 application-category = "Scientific Data Curation, Python CLI"
 continuous-integration = "test.yaml"
 build-instructions = "INSTALL.md"
