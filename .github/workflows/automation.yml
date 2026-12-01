@@ -22,7 +22,7 @@ permissions: {}
 jobs:
   automatic-merge:
     if: github.event_name == 'pull_request'
-    uses: FAIRmorph/.github/.github/workflows/automerge.yml@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+    uses: FAIRmorph/.github/.github/workflows/automerge.yml@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
     with:
       allowed-files: |
         ^CITATION\.cff$
@@ -32,7 +32,7 @@ jobs:
 
   org-github:
     if: github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
-    uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+    uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
     with:
       revision: ${{ github.event.client_payload.revision || inputs.revision }}
       generated-files: CITATION.cff codemeta.json
