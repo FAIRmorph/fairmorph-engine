@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: FAIRmorph/.github/actions/software-metadata@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
+      - uses: FAIRmorph/.github/actions/software-metadata@bcfc2b969a7fb164914ae382fdea812bd512a355
 
   test:
     runs-on: ${{ matrix.os }}
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Send engine-updated
-        uses: FAIRmorph/.github/actions/dispatch@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
+        uses: FAIRmorph/.github/actions/dispatch@bcfc2b969a7fb164914ae382fdea812bd512a355
         with:
           client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
