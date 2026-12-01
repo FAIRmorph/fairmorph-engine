@@ -1,0 +1,143 @@
+name: Release evidence
+
+# When a release is published, its commit is tested again on Linux, Windows and macOS and
+# run through the CS-PHOC real-data validation (from Validations main, as on pull
+# requests). The test reports (JUnit), the coverage reports and the validation report are
+# attached to the release with SHA256SUMS and a build provenance attestation, and the
+# release notes say how to check them. Job summaries and artifacts expire after at most
+# 90 days; release files stay. Started by hand, it makes the same files for the selected
+# commit as workflow artifacts and attaches nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    name: Release tag, version and software metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: FAIRmorph/.github/actions/software-metadata@bcfc2b969a7fb164914ae382fdea812bd512a355
+        with:
+          release-tag: ${{ github.event.release.tag_name }}
+
+  test:
+    name: Tests with reports (${{ matrix.platform }})
+    needs: metadata
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No dependency cache: release evidence comes only from the locks and the commit.
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/dev.txt
+          python -m pip install --no-deps -e .
+
+      - name: Run the test suite with test and coverage reports
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          mkdir -p evidence
+          pytest --cov --cov-report=term \
+            --cov-report="xml:evidence/coverage-$PLATFORM.xml" \
+            --junitxml="evidence/test-report-$PLATFORM.xml"
+          coverage report --format=markdown > "evidence/coverage-$PLATFORM.md"
+
+      - name: Upload the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-${{ matrix.platform }}
+          path: evidence/
+          if-no-files-found: error
+
+  validation:
+    name: Real-data validation
+    needs: metadata
+    uses: FAIRmorph/fairmorph-validations/.github/workflows/validate.yml@main
+    with:
+      engine-revision: ${{ github.sha }}
+
+  attach:
+    name: Attach the evidence to the release
+    needs: [test, validation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download the reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: evidence
+          merge-multiple: true
+
+      - name: Check the reports and write SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd evidence
+          for platform in linux windows macos; do
+            for file in "test-report-$platform.xml" "coverage-$platform.xml" "coverage-$platform.md"; do
+              [ -f "$file" ] || { echo "::error::Missing $file"; exit 1; }
+            done
+          done
+          # The validation must have passed and must name this commit, not the pin of Validations.
+          python3 - "$GITHUB_SHA" <<'PY'
+          import json, sys
+          report = json.load(open("validation-report.json", encoding="utf-8"))
+          if report["status"] != "passed" or report["engine_revision"] != sys.argv[1]:
+              sys.exit(f"validation-report.json: status {report['status']}, Engine {report['engine_revision']}")
+          PY
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance of the reports
+        if: github.event_name == 'release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: evidence/SHA256SUMS
+
+      - name: Attach the reports to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          fail_on_unmatched_files: true
+          append_body: true
+          body: |
+
+            ### Evidence
+
+            Commit `${{ github.sha }}` was tested again when this release was published ([workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})): test reports (`test-report-*.xml`, JUnit) and line and branch coverage (`coverage-*.xml`, `coverage-*.md`) from Linux, Windows and macOS, and the CS-PHOC real-data validation of this commit (`validation-report.json`, which names the Validations commit it used; not a scientific approval).
+
+            Check a file: `sha256sum --check --ignore-missing SHA256SUMS`, and that this repository's release workflow made it: `gh attestation verify <file> --repo FAIRmorph/fairmorph-engine`.
+          files: |
+            evidence/*

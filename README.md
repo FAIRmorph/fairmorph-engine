@@ -1,5 +1,7 @@
 # FAIRmorph Engine
 
+[![Engine CI on main](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml?query=branch%3Amain+event%3Apush)
+
 **The data processing behind FAIRmorph, as a Python tool.**
 
 ## What this repository provides
@@ -11,13 +13,13 @@
 
 ## Part of FAIRmorph
 
-[FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. It has three repositories: the **Engine** processes and checks the data, the [Workbench](https://github.com/FAIRmorph/fairmorph-workbench) is the desktop app researchers work with, and [Validations](https://github.com/FAIRmorph/fairmorph-validations) tests the result on real, published data.
+[FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. [How its parts fit together](https://www.fairmorph.org/guide/overview/#how-the-parts-fit-together).
 
 > **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not production-ready software.
 
 ## Status
 
-**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Partial**: parts are demonstrated. **Planned**: goal of the funded development.
+Status in the [vocabulary of the FAIRmorph Specification](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/01-overview.md#16-conventions).
 
 | Capability | Status | Details |
 | --- | --- | --- |
@@ -29,6 +31,8 @@
 | Frictionless validation, Excel and image metadata import | Planned | Part of the funded development phase |
 
 The [Validations](https://github.com/FAIRmorph/fairmorph-validations) repository runs a pinned Engine commit on a published Antarctic seal census and checks the result against the authors' own publication; the test passes.
+
+Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([development policy](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/03-development-policy.md)).
 
 ## Get started
 
@@ -46,7 +50,7 @@ Then follow the **[user guide](docs/USER-GUIDE.md)**: import a small CSV, write 
 
 - `src/fairmorph_engine/` — the command line (`cli.py`), the processing core (`core/`), the contracts as JSON Schema (`contracts/`) and the bundled EML and Darwin Core schemas (`standards/`)
 - `docs/` — the guides below
-- `tests/` — the test suite, run on Linux, Windows and macOS for every pull request
+- `tests/` — the test suite, run on Linux, Windows and macOS for every pull request and every push to `main`
 - `requirements/`, `scripts/lock.py` — hashed dependency locks for reproducible installs
 
 ## Documentation
@@ -65,6 +69,4 @@ The Engine runs entirely on your computer: no network code, no telemetry, no acc
 
 ## How FAIRmorph is developed
 
-FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The [AI policy](https://github.com/FAIRmorph/.github/blob/main/AI_POLICY.md) says what the assistant does and does not do. Until version 1.0, experimental APIs and project formats can change, but finished source objects and completed RUN evidence are never silently rewritten ([development policy](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/03-development-policy.md)).
-
-Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
+[How FAIRmorph is developed](https://www.fairmorph.org/#how-fairmorph-is-developed) and the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
