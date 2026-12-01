@@ -1,0 +1,29 @@
+name: Downstream (informative)
+
+# Runs the Workbench's Engine CLI integration and the CS-PHOC real-data validation, each
+# from the main branch of its repository, against the Engine commit of this pull request.
+# Not a required check: an intentionally incompatible Engine change must be able to merge
+# first. A failure here says in advance that the automated pin update in the Workbench or
+# in Validations will not pass and needs a change there.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workbench:
+    uses: FAIRmorph/fairmorph-workbench/.github/workflows/engine-integration.yml@main
+    with:
+      engine-revision: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  validations:
+    uses: FAIRmorph/fairmorph-validations/.github/workflows/validate.yml@main
+    with:
+      engine-revision: ${{ github.event.pull_request.head.sha || github.sha }}
