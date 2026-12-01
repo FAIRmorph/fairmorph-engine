@@ -1,4 +1,4 @@
-name: Engine CI (Lint & Test)
+name: Engine CI
 
 on:
   pull_request:

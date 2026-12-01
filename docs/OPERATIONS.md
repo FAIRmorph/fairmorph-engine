@@ -14,7 +14,7 @@ python -m ruff check src tests
 python -m ruff format --check src tests
 ```
 
-The standard pytest suite is configured under `tests/`. The [repository's current GitHub Actions](https://github.com/FAIRmorph/fairmorph-engine/actions) is the evidence for recent revisions; **do not assume historical test counts apply to the current main branch**. Standalone reference-example tests may have separate workflows.
+The standard pytest suite is configured under `tests/`. [Engine CI](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml) runs it on Linux, Windows and macOS for every pull request and every push to `main`; the job summary of a run shows the line and branch coverage of its commit. A published release carries the test reports, the coverage and the real-data validation of its commit as release files ([release evidence](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/release.yaml)). A result belongs to the commit it ran on; **do not apply it to another commit**.
 
 ## Normal project lifecycle
 

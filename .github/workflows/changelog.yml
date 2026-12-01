@@ -1,0 +1,40 @@
+name: Changelog
+
+# A reminder, not a check the ruleset requires: it warns when a pull request of a person
+# does not change CHANGELOG.md. Add a line under "## Unreleased", or set the label
+# "no changelog" when the change does not matter to users (refactoring, CI, typos).
+# Pull requests of Dependabot and the FAIRmorph automation app are skipped.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  reminder:
+    name: Changelog reminder
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Does the pull request change CHANGELOG.md?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SKIPPED: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') }}
+        run: |
+          if [ "$SKIPPED" = "true" ]; then
+            echo "Labelled \"no changelog\": no entry needed." >> "$GITHUB_STEP_SUMMARY"
+          elif gh api --paginate "repos/$REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' | grep -qx 'CHANGELOG.md'; then
+            echo "CHANGELOG.md is changed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            message='CHANGELOG.md is not changed. Add a line under "## Unreleased", or set the label "no changelog" if the change does not matter to users.'
+            echo "::warning title=Changelog::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
