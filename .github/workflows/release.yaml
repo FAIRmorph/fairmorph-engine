@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: FAIRmorph/.github/actions/software-metadata@bcfc2b969a7fb164914ae382fdea812bd512a355
+      - uses: FAIRmorph/.github/actions/software-metadata@ceedcee256ffdbca26ad8b02bcdb8bb728c77509
         with:
           release-tag: ${{ github.event.release.tag_name }}
 
