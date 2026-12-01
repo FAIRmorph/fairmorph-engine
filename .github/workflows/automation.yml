@@ -21,6 +21,7 @@ permissions: {}
 
 jobs:
   automatic-merge:
+    name: Automatic merge
     if: github.event_name == 'pull_request'
     uses: FAIRmorph/.github/.github/workflows/automerge.yml@bcfc2b969a7fb164914ae382fdea812bd512a355
     with:
@@ -31,6 +32,7 @@ jobs:
     secrets: inherit
 
   org-github:
+    name: Follow FAIRmorph/.github
     if: github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
     uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@bcfc2b969a7fb164914ae382fdea812bd512a355
     with:

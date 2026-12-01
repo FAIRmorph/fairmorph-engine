@@ -1,4 +1,4 @@
-name: Update fairmorph.org documentation
+name: Notify the website
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   notify-portal:
-    name: Notify documentation portal
+    name: Notify the website
     runs-on: ubuntu-latest
     steps:
       - name: Generate short-lived GitHub App token

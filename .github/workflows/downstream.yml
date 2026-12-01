@@ -1,4 +1,4 @@
-name: Downstream (informative)
+name: Downstream checks (not required)
 
 # Runs the Workbench's Engine CLI integration and the CS-PHOC real-data validation, each
 # from the main branch of its repository, against the Engine commit of this pull request.
@@ -19,11 +19,13 @@ permissions:
 
 jobs:
   workbench:
+    name: Workbench
     uses: FAIRmorph/fairmorph-workbench/.github/workflows/engine-integration.yml@main
     with:
       engine-revision: ${{ github.event.pull_request.head.sha || github.sha }}
 
   validations:
+    name: Validations
     uses: FAIRmorph/fairmorph-validations/.github/workflows/validate.yml@main
     with:
       engine-revision: ${{ github.event.pull_request.head.sha || github.sha }}

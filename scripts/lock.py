@@ -6,7 +6,7 @@ lower bound upwards) on Linux, Windows and macOS:
 
 - ``requirements/runtime.txt``: the dependencies in ``pyproject.toml``; used by
   the Engine release, the Workbench and the Validations;
-- ``requirements/dev.txt``: the same plus the ``dev`` extra; used by Engine CI.
+- ``requirements/dev.txt``: the same plus the ``dev`` extra; used by CI.
 
 Usage (from the repository root, with the ``dev`` extra installed)::
 

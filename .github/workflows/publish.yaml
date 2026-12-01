@@ -1,4 +1,4 @@
-name: Publish test build to TestPyPI
+name: Publish to TestPyPI
 
 # Started by hand. Builds wheel and sdist from the selected commit as a
 # test build (version <pyproject version>.dev<run number>, without the
@@ -76,13 +76,20 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    name: Install wheel (${{ matrix.os }})
+    name: Install the wheel (${{ matrix.label }})
     needs: [build]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            label: Linux
+          - os: windows-latest
+            label: Windows
+          - os: macos-latest
+            label: macOS
     defaults:
       run:
         shell: bash

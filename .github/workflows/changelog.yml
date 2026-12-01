@@ -1,4 +1,4 @@
-name: Changelog
+name: Changelog reminder
 
 # A reminder, not a check the ruleset requires: it warns when a pull request of a person
 # does not change CHANGELOG.md. Add a line under "## Unreleased", or set the label

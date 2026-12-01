@@ -1,6 +1,6 @@
 # FAIRmorph Engine
 
-[![Engine CI on main](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml?query=branch%3Amain+event%3Apush)
+[![CI on main](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-engine/actions/workflows/test.yaml?query=branch%3Amain+event%3Apush)
 
 **The data processing behind FAIRmorph, as a Python tool.**
 
