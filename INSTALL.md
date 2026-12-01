@@ -39,7 +39,7 @@ Use `requirements/runtime.txt` instead of `requirements/dev.txt` if you do not n
 
 ## Locked dependencies
 
-`requirements/runtime.txt` and `requirements/dev.txt` pin every package with the SHA-256 of every published file, for every Python version the Engine supports on Linux, Windows and macOS. Engine CI, the Engine release, the Workbench and the Validations install only from them, so a pinned Engine commit also pins its dependencies. `--require-hashes` refuses any file whose checksum differs; `--only-binary=:all:` installs published wheels only and never builds a package from source.
+`requirements/runtime.txt` and `requirements/dev.txt` pin every package with the SHA-256 of every published file, for every Python version the Engine supports on Linux, Windows and macOS. The Engine's CI, the Engine release, the Workbench and the Validations install only from them, so a pinned Engine commit also pins its dependencies. `--require-hashes` refuses any file whose checksum differs; `--only-binary=:all:` installs published wheels only and never builds a package from source.
 
 The locks are written by `scripts/lock.py` from `pyproject.toml` (it needs the `dev` extra, which includes `uv`):
 

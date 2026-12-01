@@ -27,7 +27,7 @@ must include fault-injection testing at publication boundaries.
 
 ## Fault-injection acceptance matrix
 
-The mandatory generic Engine CI runs `tests/test_run_publication_fault_injection.py`
+The Engine's CI runs `tests/test_run_publication_fault_injection.py`
 with synthetic input, independently of the optional CS-PHOC reference workflow.
 
 | Injected boundary | Expected behavior |

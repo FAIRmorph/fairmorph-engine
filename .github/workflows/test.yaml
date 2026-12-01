@@ -1,4 +1,4 @@
-name: Engine CI
+name: CI
 
 on:
   pull_request:
@@ -27,12 +27,20 @@ jobs:
       - uses: FAIRmorph/.github/actions/software-metadata@bcfc2b969a7fb164914ae382fdea812bd512a355
 
   test:
+    name: Tests (${{ matrix.platform }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.11"]
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+          - os: windows-latest
+            platform: Windows
+          - os: macos-latest
+            platform: macOS
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,7 +102,7 @@ jobs:
   notify:
     # After a push to main that passed: tell the Workbench and Validations, so the
     # automation app opens a pull request in each that pins this Engine commit.
-    name: Notify the repositories that pin the Engine
+    name: Notify the Workbench and Validations
     if: github.event_name == 'push'
     needs: [required]
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-name: Release evidence
+name: Release
 
 # When a release is published, its commit is tested again on Linux, Windows and macOS and
 # run through the CS-PHOC real-data validation (from Validations main, as on pull
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   metadata:
-    name: Release tag, version and software metadata
+    name: Software metadata and release tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,7 +28,7 @@ jobs:
           release-tag: ${{ github.event.release.tag_name }}
 
   test:
-    name: Tests with reports (${{ matrix.platform }})
+    name: Tests with reports (${{ matrix.label }})
     needs: metadata
     strategy:
       fail-fast: false
@@ -36,10 +36,13 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux
+            label: Linux
           - os: windows-latest
             platform: windows
+            label: Windows
           - os: macos-latest
             platform: macos
+            label: macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,7 +79,7 @@ jobs:
           if-no-files-found: error
 
   validation:
-    name: Real-data validation
+    name: Validation
     needs: metadata
     uses: FAIRmorph/fairmorph-validations/.github/workflows/validate.yml@main
     with:
